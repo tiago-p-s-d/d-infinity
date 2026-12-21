@@ -77,6 +77,32 @@ public class ChatHub(CampaignAccessService access, AppDbContext context) : Hub
         await Clients.Group(RoomName(campaignId)).SendAsync("ReceiveTokenMoved", movementPayload);
     }
 
+    private static readonly string[] MeasureModes = ["ruler", "circle", "square", "cone"];
+
+    /// <summary>Mostra a régua de quem está medindo para os demais da sala. Qualquer membro pode usar.</summary>
+    public async Task ShareMeasure(int campaignId, MeasureDto dto)
+    {
+        var (userId, _) = await RequireMemberAsync(campaignId);
+
+        if (!MeasureModes.Contains(dto.Mode) ||
+            !new[] { dto.X1, dto.Y1, dto.X2, dto.Y2 }.All(v => double.IsFinite(v) && Math.Abs(v) <= 1_000_000))
+            throw new HubException("Invalid measurement.");
+
+        await Clients.OthersInGroup(RoomName(campaignId)).SendAsync("ReceiveMeasure", new
+        {
+            userId,
+            userName = Context.User.GetUserName("Player"),
+            mode = dto.Mode,
+            x1 = dto.X1, y1 = dto.Y1, x2 = dto.X2, y2 = dto.Y2
+        });
+    }
+
+    public async Task ClearMeasure(int campaignId)
+    {
+        var (userId, _) = await RequireMemberAsync(campaignId);
+        await Clients.OthersInGroup(RoomName(campaignId)).SendAsync("ReceiveMeasureCleared", new { userId });
+    }
+
     public async Task NotifySessionEnded(int campaignId)
     {
         await RequireDmAsync(campaignId);
