@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -11,31 +11,24 @@ export class SheetService {
 
   constructor(private http: HttpClient) {}
 
-  private getHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    });
-  }
 
   getsheets(): Observable<any[]> {
-    return this.http.get<any[]>(this.apiUrl, { headers: this.getHeaders() });
+    return this.http.get<any[]>(this.apiUrl);
   }
 
   getsheetById(id: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/${id}`, { headers: this.getHeaders() });
+    return this.http.get<any>(`${this.apiUrl}/${id}`);
   }
 
   create(sheet: any): Observable<any> {
-    return this.http.post<any>(this.apiUrl, sheet, { headers: this.getHeaders() });
+    return this.http.post<any>(this.apiUrl, sheet);
   }
 
   update(id: number, sheet: any): Observable<any> {
-    return this.http.put<any>(`${this.apiUrl}/${id}`, sheet, { headers: this.getHeaders() });
+    return this.http.put<any>(`${this.apiUrl}/${id}`, sheet);
   }
 
   delete(id: number): Observable<any> {
-    return this.http.delete<any>(`${this.apiUrl}/${id}`, { headers: this.getHeaders() });
+    return this.http.delete<any>(`${this.apiUrl}/${id}`);
   }
 }

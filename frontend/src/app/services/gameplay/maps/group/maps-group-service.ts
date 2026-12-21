@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 
@@ -12,18 +12,12 @@ export class MapGroupService {
 
   constructor(private http: HttpClient) {}
 
-  private getHeaders() {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({
-      'Authorization': `Bearer ${token}`
-    });
-  }
 
   /**
    * Busca todos os grupos de mapas
    */
   getGroups(): Observable<any[]> {
-    return this.http.get<any[]>(this.apiUrl, { headers: this.getHeaders() });
+    return this.http.get<any[]>(this.apiUrl);
   }
 
   /**
@@ -32,13 +26,13 @@ export class MapGroupService {
    */
   createGroup(name: string): Observable<any> {
     // Enviamos como objeto para o C# conseguir fazer o Bind do [FromBody]
-    return this.http.post<any>(this.apiUrl, { name }, { headers: this.getHeaders() });
+    return this.http.post<any>(this.apiUrl, { name });
   }
 
   /**
    * Opcional: Busca um grupo específico por ID
    */
   getGroupById(id: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/${id}`, { headers: this.getHeaders() });
+    return this.http.get<any>(`${this.apiUrl}/${id}`);
   }
 }

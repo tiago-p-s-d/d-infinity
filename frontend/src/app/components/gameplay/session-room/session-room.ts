@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, signal, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription, switchMap, of } from 'rxjs'; 
 import { BoardViewer } from './board-viewer/board-viewer';
@@ -84,16 +84,10 @@ export class SessionRoom implements OnInit, OnDestroy {
     }
   }
 
-  private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({
-      Authorization: `Bearer ${token}`,
-    });
-  }
 
   private loadCampaignData(id: number): void {
     this.http
-      .get<any>(`${environment.apiUrl}/Campaign/${id}`, { headers: this.getAuthHeaders() })
+      .get<any>(`${environment.apiUrl}/Campaign/${id}`)
       .subscribe({
         next: (res) => {
           this.isDm.set(Boolean(res.isDm));
@@ -110,11 +104,10 @@ export class SessionRoom implements OnInit, OnDestroy {
   }
 
   private loadUserSheet(userId: number): void {
-    const headers = this.getAuthHeaders();
     const cId = this.campaignId();
 
     this.http
-      .get<any[]>(`${environment.apiUrl}/character-sheet`, { headers })
+      .get<any[]>(`${environment.apiUrl}/character-sheet`)
       .subscribe({
         next: (sheets) => {
           const mySheet = sheets.find(
@@ -131,8 +124,7 @@ export class SessionRoom implements OnInit, OnDestroy {
   }
 
   openSheetByToken(sheetId: number): void {
-    const headers = this.getAuthHeaders();
-    this.http.get<any>(`${environment.apiUrl}/character-sheet/${sheetId}`, { headers }) 
+    this.http.get<any>(`${environment.apiUrl}/character-sheet/${sheetId}`) 
       .pipe( 
         switchMap((response) => { 
           const sheet = Array.isArray(response) ? response[0] : response; 
@@ -195,14 +187,13 @@ export class SessionRoom implements OnInit, OnDestroy {
     if (!sheet) return;
 
     this.savingSheet.set(true);
-    const headers = this.getAuthHeaders();
 
     const payload = {
       characterName: sheet.characterName,
       values: JSON.stringify(this.parsedValues())
     };
 
-    this.http.put(`${environment.apiUrl}/character-sheet/${sheet.id}`, payload, { headers }).subscribe({
+    this.http.put(`${environment.apiUrl}/character-sheet/${sheet.id}`, payload).subscribe({
       next: () => {
         this.savingSheet.set(false);
         this.showSheetModal.set(false);

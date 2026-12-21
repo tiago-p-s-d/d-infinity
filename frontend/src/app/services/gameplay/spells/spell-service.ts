@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -11,15 +11,10 @@ export class SpellService {
 
   constructor(private http: HttpClient) { }
 
-  private getHeaders(): HttpHeaders {
-    return new HttpHeaders({ 
-      'Authorization': `Bearer ${localStorage.getItem('token')}` 
-    });
-  }
 
   // Usado no Spell Forge (retorna apenas as do criador)
   getSpells(): Observable<any[]> {
-    return this.http.get<any[]>(this.apiUrl, { headers: this.getHeaders() });
+    return this.http.get<any[]>(this.apiUrl);
   }
 
   // Usado na Ficha de Personagem (retorna o compêndio disponível para a campanha)
@@ -29,21 +24,18 @@ export class SpellService {
       params = params.set('campaignId', campaignId.toString());
     }
 
-    return this.http.get<any[]>(`${this.apiUrl}/compendium`, { 
-      headers: this.getHeaders(),
-      params 
-    });
+    return this.http.get<any[]>(`${this.apiUrl}/compendium`, { params });
   }
 
   create(spell: any): Observable<any> {
-    return this.http.post<any>(this.apiUrl, spell, { headers: this.getHeaders() });
+    return this.http.post<any>(this.apiUrl, spell);
   }
 
   update(id: number, spell: any): Observable<any> {
-    return this.http.put<any>(`${this.apiUrl}/${id}`, spell, { headers: this.getHeaders() });
+    return this.http.put<any>(`${this.apiUrl}/${id}`, spell);
   }
 
   delete(id: number): Observable<any> {
-    return this.http.delete<any>(`${this.apiUrl}/${id}`, { headers: this.getHeaders() });
+    return this.http.delete<any>(`${this.apiUrl}/${id}`);
   }
 }
