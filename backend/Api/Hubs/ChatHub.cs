@@ -46,10 +46,8 @@ public class ChatHub(CampaignAccessService access, AppDbContext context) : Hub
         if (!double.IsFinite(dto.CoordX) || !double.IsFinite(dto.CoordY) || dto.CoordX < 0 || dto.CoordY < 0)
             throw new HubException("Invalid coordinates.");
 
-        var token = await _context.MapTokens.AsNoTracking()
-            .Where(t => t.Id == dto.TokenId)
-            .Select(t => new { t.OwnerUserId, t.MapId })
-            .FirstOrDefaultAsync() ?? throw new HubException("Token not found.");
+        var token = await _context.MapTokens
+            .FirstOrDefaultAsync(t => t.Id == dto.TokenId) ?? throw new HubException("Token not found.");
 
         var currentMapId = await _context.Campaigns.AsNoTracking()
             .Where(c => c.Id == campaignId)
@@ -62,6 +60,11 @@ public class ChatHub(CampaignAccessService access, AppDbContext context) : Hub
 
         if (!isDm && token.OwnerUserId != userId)
             throw new HubException("You can only move your own token.");
+
+        // Persiste a nova posição: ao recarregar a página os tokens continuam onde foram deixados.
+        token.CoordX = dto.CoordX;
+        token.CoordY = dto.CoordY;
+        await _context.SaveChangesAsync();
 
         var movementPayload = new
         {

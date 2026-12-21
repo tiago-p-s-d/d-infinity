@@ -659,6 +659,16 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("name");
 
+                    b.Property<double>("ScalePerCell")
+                        .HasColumnType("double")
+                        .HasColumnName("scale_per_cell");
+
+                    b.Property<string>("ScaleUnit")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .HasColumnName("scale_unit");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedBy");

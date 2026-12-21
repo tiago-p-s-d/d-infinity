@@ -27,6 +27,14 @@ public class MapModel
 
     [Column("grid_offset_y")]
     public int GridOffsetY { get; set; } = 0;
+
+    /// <summary>Quanto cada célula do grid vale no mundo do jogo (ex.: 1,5 "m"). Usado pela régua.</summary>
+    [Column("scale_per_cell")]
+    public double ScalePerCell { get; set; } = 1.5;
+
+    [Column("scale_unit")]
+    [MaxLength(8)]
+    public string ScaleUnit { get; set; } = "m";
     
     [Column("created_by")]
     public int CreatedBy { get; set; }

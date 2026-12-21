@@ -142,9 +142,11 @@ public class BoardController(
         map.GridCellSize = request.CellSize;
         map.GridOffsetX = request.OffsetX;
         map.GridOffsetY = request.OffsetY;
+        map.ScalePerCell = request.ScalePerCell;
+        map.ScaleUnit = request.ScaleUnit.Trim();
         await _context.SaveChangesAsync();
 
-        var payload = new { mapId = map.Id, cellSize = map.GridCellSize, offsetX = map.GridOffsetX, offsetY = map.GridOffsetY };
+        var payload = new { mapId = map.Id, cellSize = map.GridCellSize, offsetX = map.GridOffsetX, offsetY = map.GridOffsetY, scalePerCell = map.ScalePerCell, scaleUnit = map.ScaleUnit };
         await BroadcastAsync(campaignId, "ReceiveGridSettings", payload);
         return Ok(payload);
     }
@@ -175,7 +177,7 @@ public class BoardController(
 
         var grid = await _context.Maps.AsNoTracking()
             .Where(m => m.Id == mapId)
-            .Select(m => new GridStateDto(m.GridCellSize, m.GridOffsetX, m.GridOffsetY))
+            .Select(m => new GridStateDto(m.GridCellSize, m.GridOffsetX, m.GridOffsetY, m.ScalePerCell, m.ScaleUnit))
             .FirstOrDefaultAsync();
 
         return new(enabled, radius, mapId, await LoadObstaclesAsync(mapId.Value), grid);

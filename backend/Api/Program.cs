@@ -99,6 +99,14 @@ builder.Services.AddScoped<CampaignAccessService>();
 
 var app = builder.Build();
 
+// Em desenvolvimento o banco acompanha as migrations automaticamente (evita "Unknown column" após um git pull).
+// Em produção as migrations devem ser aplicadas de forma explícita no deploy.
+if (app.Environment.IsDevelopment() && !EF.IsDesignTime)
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
