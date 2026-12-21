@@ -4,7 +4,10 @@ namespace Api.DTOs.Gameplay;
 
 public record MapObstacleDto(int Id, string Kind, double X1, double Y1, double X2, double Y2, bool BlocksVision);
 
-public record FogStateDto(bool Enabled, double VisionRadius, int? MapId, List<MapObstacleDto> Obstacles);
+public record GridStateDto(int CellSize, int OffsetX, int OffsetY);
+
+/// <summary>Estado completo do tabuleiro do mapa ativo: fog, objetos que bloqueiam visão e calibragem do grid.</summary>
+public record FogStateDto(bool Enabled, double VisionRadius, int? MapId, List<MapObstacleDto> Obstacles, GridStateDto? Grid);
 
 public record FogSettingsRequest(bool Enabled, [Range(0.5, 100)] double VisionRadius);
 

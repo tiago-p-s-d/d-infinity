@@ -169,8 +169,17 @@ public class BoardController(
             .Select(c => c.CurrentMapId)
             .FirstOrDefaultAsync();
 
-    private async Task<FogStateDto> BuildFogStateAsync(bool enabled, double radius, int? mapId) =>
-        new(enabled, radius, mapId, mapId == null ? [] : await LoadObstaclesAsync(mapId.Value));
+    private async Task<FogStateDto> BuildFogStateAsync(bool enabled, double radius, int? mapId)
+    {
+        if (mapId == null) return new(enabled, radius, null, [], null);
+
+        var grid = await _context.Maps.AsNoTracking()
+            .Where(m => m.Id == mapId)
+            .Select(m => new GridStateDto(m.GridCellSize, m.GridOffsetX, m.GridOffsetY))
+            .FirstOrDefaultAsync();
+
+        return new(enabled, radius, mapId, await LoadObstaclesAsync(mapId.Value), grid);
+    }
 
     private async Task<List<MapObstacleDto>> LoadObstaclesAsync(int mapId) =>
         await _context.MapObstacles.AsNoTracking()

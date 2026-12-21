@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Api.Data;
+using Api.Hubs;
 using Api.Models.Gameplay;
 using Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers.Gameplay;
@@ -29,12 +31,16 @@ public class CreateTokenRequestDto
 }
 
 [Route("api/[controller]")]
-public class MapTokensController(AppDbContext context, CampaignAccessService access) : BaseGameplayController
+public class MapTokensController(
+    AppDbContext context,
+    CampaignAccessService access,
+    IHubContext<ChatHub> hub) : BaseGameplayController
 {
     private const int MaxImageBytes = 2 * 1024 * 1024;
 
     private readonly AppDbContext _context = context;
     private readonly CampaignAccessService _access = access;
+    private readonly IHubContext<ChatHub> _hub = hub;
 
     /// <summary>Tokens do mapa ativo da campanha. Qualquer membro pode consultar.</summary>
     [HttpGet("map/{mapId:int}")]
@@ -145,7 +151,7 @@ public class MapTokensController(AppDbContext context, CampaignAccessService acc
         _context.MapTokens.Add(token);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetTokensByMap), new { mapId = token.MapId, campaignId = dto.CampaignId }, new
+        var created = new
         {
             token.Id,
             token.Name,
@@ -157,6 +163,11 @@ public class MapTokensController(AppDbContext context, CampaignAccessService acc
             token.CharacterSheetId,
             token.OwnerUserId,
             OwnerIsDm = isDm == true && ownerId == userId
-        });
+        };
+
+        // Os demais participantes passam a ver o novo token sem precisar recarregar a página.
+        await _hub.Clients.Group(ChatHub.RoomName(dto.CampaignId)).SendAsync("ReceiveTokenCreated", created);
+
+        return CreatedAtAction(nameof(GetTokensByMap), new { mapId = token.MapId, campaignId = dto.CampaignId }, created);
     }
 }
