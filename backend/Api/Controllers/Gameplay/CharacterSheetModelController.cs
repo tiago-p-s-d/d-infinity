@@ -30,15 +30,12 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
     [HttpGet("{id}")]
     public async Task<ActionResult<CharacterSheetModel>> GetById(int id)
     {
-        var userId = GetUserId();
-        var model = await _context.CharacterSheetModels
-            .FirstOrDefaultAsync(m => m.Id == id && m.CreatedBy == userId);
+        var model = await _context.CharacterSheetModels.FindAsync(id);
 
         if (model == null) return NotFound();
         return model;
     }
 
-    // Busca o modelo de ficha vinculado ao sistema — usado pelo join-campaign
     [HttpGet("by-system/{systemId}")]
     public async Task<IActionResult> GetBySystem(int systemId)
     {

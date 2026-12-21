@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -9,14 +9,30 @@ import { environment } from '../../../../environments/environment';
 export class SpellService {
   private apiUrl = `${environment.apiUrl}/spell`;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient) { }
 
-  private getHeaders() {
-    return new HttpHeaders({ 'Authorization': `Bearer ${localStorage.getItem('token')}` });
+  private getHeaders(): HttpHeaders {
+    return new HttpHeaders({ 
+      'Authorization': `Bearer ${localStorage.getItem('token')}` 
+    });
   }
 
+  // Usado no Spell Forge (retorna apenas as do criador)
   getSpells(): Observable<any[]> {
     return this.http.get<any[]>(this.apiUrl, { headers: this.getHeaders() });
+  }
+
+  // Usado na Ficha de Personagem (retorna o compêndio disponível para a campanha)
+  getCompendiumSpells(campaignId?: number): Observable<any[]> {
+    let params = new HttpParams();
+    if (campaignId) {
+      params = params.set('campaignId', campaignId.toString());
+    }
+
+    return this.http.get<any[]>(`${this.apiUrl}/compendium`, { 
+      headers: this.getHeaders(),
+      params 
+    });
   }
 
   create(spell: any): Observable<any> {
