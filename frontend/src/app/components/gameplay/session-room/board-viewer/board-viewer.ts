@@ -5,6 +5,7 @@ import { CampaignMap } from '../../../../interfaces/map.model';
 import { GameObjects } from './game-objects/game-objects';
 import { MapTokenService } from '../../../../services/gameplay/token/map-token-service';
 import { MapService } from '../../../../services/gameplay/maps/map-service';
+import { MapToken } from '../../../../interfaces/map-token.model'; //modificado
 
 @Component({
   selector: 'app-board-viewer',
@@ -14,7 +15,6 @@ import { MapService } from '../../../../services/gameplay/maps/map-service';
   styleUrl: './board-viewer.scss',
 })
 export class BoardViewer {
-  // Inputs
   campaignId = input<number>(0);
   currentMapUrl = input<string>('');
   currentMapId = input<number>(0);
@@ -24,21 +24,18 @@ export class BoardViewer {
   zoom = input<number>(1.0);
   gridCellSize = input<number>(70);
 
-  // Outputs
   mapChanged = output<string>();
   mapSelected = output<CampaignMap>();
   zoomChanged = output<number>();
   tokenMovedSignalR = output<{ tokenId: number; coordX: number; coordY: number }>();
-  gridCellSizeChanged = output<number>();
+  gridCellSizeChanged = output<number>(); //modificado
+  openCharacterSheet = output<number>(); //modificado
 
-  // Injected services
   public tokenService = inject(MapTokenService);
   private mapService = inject(MapService);
 
-  // Local reactive grid size state initialized from input
-  activeGridCellSize = signal<number>(70);
+  activeGridCellSize = signal<number>(70); //modificado
 
-  // Modals & State signals
   availableMaps = signal<CampaignMap[]>([]);
   loadingMaps = signal<boolean>(false);
   showMapModal = signal<boolean>(false);
@@ -49,15 +46,13 @@ export class BoardViewer {
   newTokenImage = '';
 
   constructor() {
-    // Synchronize active grid size whenever the input signal updates
-    effect(() => {
-      const incomingSize = this.gridCellSize();
-      if (incomingSize > 0) {
-        this.activeGridCellSize.set(incomingSize);
-      }
-    });
+    effect(() => { //modificado
+      const incomingSize = this.gridCellSize(); //modificado
+      if (incomingSize > 0) { //modificado
+        this.activeGridCellSize.set(incomingSize); //modificado
+      } //modificado
+    }); //modificado
 
-    // Load map tokens on active map change
     effect(() => {
       const mapId = this.currentMapId();
       if (mapId > 0) {
@@ -74,32 +69,26 @@ export class BoardViewer {
     const userId = this.currentUserId();
 
     if (!hasMap) return false;
-
-    // DMs can always create tokens
     if (isDmUser) return true;
-
-    // Prevent premature blocking before auth user ID loads
     if (userId <= 0) return false;
 
-    // Standard player check: only allow creation if player does not already own a token on this map
     const alreadyHasToken = this.tokenService.tokens().some((t) => t.ownerUserId === userId);
     return !alreadyHasToken;
   });
 
-  // Grid adjustment methods (DM only)
-  decreaseGridSize(): void {
-    if (!this.isDm()) return;
-    const newSize = Math.max(20, this.activeGridCellSize() - 5);
-    this.activeGridCellSize.set(newSize);
-    this.gridCellSizeChanged.emit(newSize);
-  }
+  decreaseGridSize(): void { //modificado
+    if (!this.isDm()) return; //modificado
+    const newSize = Math.max(20, this.activeGridCellSize() - 5); //modificado
+    this.activeGridCellSize.set(newSize); //modificado
+    this.gridCellSizeChanged.emit(newSize); //modificado
+  } //modificado
 
-  increaseGridSize(): void {
-    if (!this.isDm()) return;
-    const newSize = Math.min(200, this.activeGridCellSize() + 5);
-    this.activeGridCellSize.set(newSize);
-    this.gridCellSizeChanged.emit(newSize);
-  }
+  increaseGridSize(): void { //modificado
+    if (!this.isDm()) return; //modificado
+    const newSize = Math.min(200, this.activeGridCellSize() + 5); //modificado
+    this.activeGridCellSize.set(newSize); //modificado
+    this.gridCellSizeChanged.emit(newSize); //modificado
+  } //modificado
 
   onFileSelected(event: Event): void {
     const inputEl = event.target as HTMLInputElement;
@@ -152,6 +141,15 @@ export class BoardViewer {
     this.tokenMovedSignalR.emit(event);
   }
 
+  onTokenClicked(token: MapToken): void { //modificado
+    console.log('DEBUG: BoardViewer recebeu clique no token:', token); //modificado
+    if (token.characterSheetId && token.characterSheetId > 0) { //modificado
+      this.openCharacterSheet.emit(token.characterSheetId); //modificado
+    } else { //modificado
+      console.warn('DEBUG: Token não tem characterSheetId associado!', token); //modificado
+    } //modificado
+  } //modificado
+
   openMapSelector(): void {
     if (!this.isDm()) return;
     this.showMapModal.set(true);
@@ -175,7 +173,6 @@ export class BoardViewer {
   selectSavedMap(map: CampaignMap): void {
     const cId = this.campaignId();
 
-    // 1. Persist active map to backend database for current campaign
     if (cId > 0 && map.id > 0) {
       this.mapService.setActiveMap(cId, map.id).subscribe({
         next: () => console.log(`Map ${map.id} successfully saved as active for campaign ${cId}`),
@@ -183,13 +180,12 @@ export class BoardViewer {
       });
     }
 
-    // 2. Synchronize active map grid cell size if configured on the map record
-    if (map.gridCellSize && map.gridCellSize > 0) {
-      this.activeGridCellSize.set(map.gridCellSize);
-      this.gridCellSizeChanged.emit(map.gridCellSize);
-    }
+    const customGridSize = (map as any).gridCellSize; //modificado
+    if (customGridSize && customGridSize > 0) { //modificado
+      this.activeGridCellSize.set(customGridSize); //modificado
+      this.gridCellSizeChanged.emit(customGridSize); //modificado
+    } //modificado
 
-    // 3. Emit map changes to local room and SignalR consumers
     this.mapChanged.emit(map.mapImage);
     this.mapSelected.emit(map);
     this.showMapModal.set(false);

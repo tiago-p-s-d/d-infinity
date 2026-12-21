@@ -14,6 +14,7 @@
       (zoomChanged)="onZoomChanged($event)"
       (gridCellSizeChanged)="onGridCellSizeChanged($event)"
       (tokenMovedSignalR)="onTokenMoved($event)"
+      (openCharacterSheet)="openSheetByToken($event)"
     />
   </main>
 
@@ -21,3 +22,52 @@
     <app-chat [campaignId]="campaignId()"></app-chat>
   </aside>
 </div>
+
+<!-- Modal Dinâmico de Edição da Ficha de Personagem -->
+@if (showSheetModal() && activeSheet()) { 
+  <div class="modal-overlay" (click)="showSheetModal.set(false)"> 
+    <div class="sheet-modal-card" (click)="$event.stopPropagation()"> 
+      <header class="sheet-modal-header"> 
+        <h3>{{ activeSheet().characterName }} ({{ activeSheet().model?.name || 'Ficha' }})</h3> 
+        <button class="btn-close" (click)="showSheetModal.set(false)">&#10005;</button> 
+      </header> 
+
+      <div class="sheet-modal-body"> 
+        <div class="fields-grid"> 
+          @for (field of parsedDefinitions(); track field.name) { 
+            <div class="field-group"> 
+              <label [for]="field.name">{{ field.name | uppercase }}</label> 
+
+              @if (field.type === 'number') { 
+                <input 
+                  [id]="field.name" 
+                  type="number" 
+                  [(ngModel)]="parsedValues()[field.name]" 
+                /> 
+              } @else if (field.type === 'boolean') { 
+                <input 
+                  [id]="field.name" 
+                  type="checkbox" 
+                  [(ngModel)]="parsedValues()[field.name]" 
+                /> 
+              } @else { 
+                <input 
+                  [id]="field.name" 
+                  type="text" 
+                  [(ngModel)]="parsedValues()[field.name]" 
+                /> 
+              } 
+            </div> 
+          } 
+        </div> 
+      </div> 
+
+      <footer class="sheet-modal-footer"> 
+        <button class="btn-cancel" (click)="showSheetModal.set(false)">Cancelar</button> 
+        <button class="btn-save" (click)="saveSheetChanges()" [disabled]="savingSheet()"> 
+          {{ savingSheet() ? 'Salvando...' : 'Salvar Alterações' }} 
+        </button> 
+      </footer> 
+    </div> 
+  </div> 
+} 

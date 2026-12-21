@@ -9,12 +9,12 @@
           <defs>
             <pattern
               id="dynamic-grid-pattern"
-              [attr.width]="activeGridCellSize()"
-              [attr.height]="activeGridCellSize()"
+              [attr.width]="activeGridCellSize()" 
+              [attr.height]="activeGridCellSize()" 
               patternUnits="userSpaceOnUse"
             >
               <path
-                [attr.d]="'M ' + activeGridCellSize() + ' 0 L 0 0 0 ' + activeGridCellSize()"
+                [attr.d]="'M ' + activeGridCellSize() + ' 0 L 0 0 0 ' + activeGridCellSize()" 
                 fill="none"
                 stroke="rgba(0, 0, 0, 0.75)"
                 stroke-width="1.8"
@@ -29,9 +29,10 @@
           [tokens]="tokenService.tokens()"
           [currentUserId]="currentUserId()"
           [isDm]="isDm()"
-          [cellSize]="activeGridCellSize()"
-          [zoom]="zoom()"
+          [cellSize]="activeGridCellSize()" 
+          [zoom]="zoom()" 
           (tokenMoved)="onTokenMoved($event)"
+          (tokenClicked)="onTokenClicked($event)" 
         />
       </div>
     } @else {
@@ -59,7 +60,7 @@
         <div class="grid-controls" title="Adjust Grid Density">
           <span class="control-label">&#9638; Grid:</span>
           <button class="btn-tool" (click)="decreaseGridSize()" title="Decrease Cell Size (More cells)">&#8722;</button>
-          <span class="grid-display">{{ activeGridCellSize() }}px</span>
+          <span class="grid-display">{{ activeGridCellSize() }}px</span> 
           <button class="btn-tool" (click)="increaseGridSize()" title="Increase Cell Size (Fewer cells)">&#43;</button>
         </div>
 

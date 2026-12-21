@@ -14,40 +14,45 @@ export class GameObjects {
   currentUserId = input<number>(0);
   isDm = input<boolean>(false);
   cellSize = input<number>(50);
- 
-  zoom = input<number>(1.0);
+  zoom = input<number>(1.0); //modificado
 
   tokenMoved = output<{ tokenId: number; coordX: number; coordY: number }>();
-  tokenResized = output<{ tokenId: number; size: number }>();
+  tokenClicked = output<MapToken>(); //modificado
 
-  // Moving authorization: DM can move all tokens; players only their own
   canMove(token: MapToken): boolean {
     return this.isDm() || (token.ownerUserId === this.currentUserId() && this.currentUserId() > 0);
   }
 
+  onTokenDblClick(event: MouseEvent, token: MapToken): void { //modificado
+    event.stopPropagation(); //modificado
+    event.preventDefault(); //modificado
+    console.log('DEBUG: Double click disparado no token:', token); //modificado
+    this.tokenClicked.emit(token); //modificado
+  } //modificado
+
   onMouseDown(event: MouseEvent, token: MapToken): void {
     if (event.button !== 0 || !this.canMove(token)) return;
 
-    event.preventDefault();
-    event.stopPropagation();
+    event.stopPropagation(); //modificado
 
     const startX = event.clientX;
     const startY = event.clientY;
-    const initialCoordX = token.coordX;
-    const initialCoordY = token.coordY;
-    const currentZoom = Math.max(0.1, this.zoom());
+    const initialCoordX = token.coordX; //modificado
+    const initialCoordY = token.coordY; //modificado
+    const currentZoom = Math.max(0.1, this.zoom()); //modificado
 
     let currentX = initialCoordX;
     let currentY = initialCoordY;
+    let hasMoved = false; //modificado
 
     const onMouseMove = (moveEvent: MouseEvent) => {
-      const deltaX = (moveEvent.clientX - startX) / currentZoom;
-      const deltaY = (moveEvent.clientY - startY) / currentZoom;
+      hasMoved = true; //modificado
+      const deltaX = (moveEvent.clientX - startX) / currentZoom; //modificado
+      const deltaY = (moveEvent.clientY - startY) / currentZoom; //modificado
 
-      currentX = Math.max(0, Math.round(initialCoordX + deltaX));
-      currentY = Math.max(0, Math.round(initialCoordY + deltaY));
+      currentX = Math.max(0, Math.round(initialCoordX + deltaX)); //modificado
+      currentY = Math.max(0, Math.round(initialCoordY + deltaY)); //modificado
 
-      // Visual feedback during movement
       token.coordX = currentX;
       token.coordY = currentY;
     };
@@ -56,31 +61,30 @@ export class GameObjects {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
 
-     
-      const snapped = this.snapToGrid(currentX, currentY);
-      token.coordX = snapped.x;
-      token.coordY = snapped.y;
+      if (hasMoved) { //modificado
+        const snapped = this.snapToGrid(currentX, currentY); //modificado
+        token.coordX = snapped.x; //modificado
+        token.coordY = snapped.y; //modificado
 
-      this.tokenMoved.emit({
-        tokenId: token.id,
-        coordX: snapped.x,
-        coordY: snapped.y,
-      });
+        this.tokenMoved.emit({ //modificado
+          tokenId: token.id, //modificado
+          coordX: snapped.x, //modificado
+          coordY: snapped.y, //modificado
+        }); //modificado
+      } //modificado
     };
 
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
   }
 
-  // Snaps coordinate values to the active grid step
   private snapToGrid(x: number, y: number): { x: number; y: number } {
     const size = this.cellSize();
     if (size <= 0) return { x, y };
 
-    return {
-      x: Math.round(x / size) * size,
-      y: Math.round(y / size) * size,
-    };
+    return { //modificado
+      x: Math.round(x / size) * size, //modificado
+      y: Math.round(y / size) * size, //modificado
+    }; //modificado
   }
-
 }

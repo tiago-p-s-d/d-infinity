@@ -74,3 +74,130 @@
     display: contents;
   }
 }
+
+// Estilos do Modal da Ficha
+.modal-overlay { 
+  position: fixed; 
+  top: 0; 
+  left: 0; 
+  width: 100vw; 
+  height: 100vh; 
+  background: rgba(0, 0, 0, 0.75); 
+  display: flex; 
+  align-items: center; 
+  justify-content: center; 
+  z-index: 99999; 
+  backdrop-filter: blur(3px); 
+} 
+
+.sheet-modal-card { 
+  background: #1e1e24; 
+  color: #f1f1f1; 
+  border-radius: 8px; 
+  width: 90%; 
+  max-width: 480px; 
+  max-height: 85vh; 
+  display: flex; 
+  flex-direction: column; 
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85); 
+  border: 1px solid #33333f; 
+  overflow: hidden; 
+} 
+
+.sheet-modal-header { 
+  display: flex; 
+  justify-content: space-between; 
+  align-items: center; 
+  padding: 16px 20px; 
+  border-bottom: 1px solid #2e2e38; 
+
+  h3 { 
+    margin: 0; 
+    font-size: 1.15rem; 
+    color: #ffc107; 
+  } 
+
+  .btn-close { 
+    background: transparent; 
+    border: none; 
+    color: #aaa; 
+    font-size: 1.2rem; 
+    cursor: pointer; 
+    &:hover { color: #fff; } 
+  } 
+} 
+
+.sheet-modal-body { 
+  padding: 20px; 
+  overflow-y: auto; 
+
+  .fields-grid { 
+    display: grid; 
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); 
+    gap: 16px; 
+  } 
+
+  .field-group { 
+    display: flex; 
+    flex-direction: column; 
+    gap: 6px; 
+
+    label { 
+      font-size: 0.75rem; 
+      font-weight: 700; 
+      color: #9ba1a6; 
+      letter-spacing: 0.5px; 
+    } 
+
+    input[type='text'], input[type='number'] { 
+      background: #121216; 
+      border: 1px solid #33333f; 
+      color: #fff; 
+      border-radius: 4px; 
+      padding: 8px 10px; 
+      font-size: 0.95rem; 
+
+      &:focus { 
+        outline: none; 
+        border-color: #007bff; 
+      } 
+    } 
+
+    input[type='checkbox'] { 
+      width: 20px; 
+      height: 20px; 
+      accent-color: #007bff; 
+      cursor: pointer; 
+    } 
+  } 
+} 
+
+.sheet-modal-footer { 
+  display: flex; 
+  justify-content: flex-end; 
+  gap: 12px; 
+  padding: 14px 20px; 
+  border-top: 1px solid #2e2e38; 
+  background: #18181d; 
+
+  button { 
+    padding: 8px 16px; 
+    border-radius: 4px; 
+    font-weight: 600; 
+    cursor: pointer; 
+    border: none; 
+  } 
+
+  .btn-cancel { 
+    background: #33333d; 
+    color: #ddd; 
+    &:hover { background: #444450; } 
+  } 
+
+  .btn-save { 
+    background: #007bff; 
+    color: #fff; 
+    &:hover { background: #0069d9; } 
+    &:disabled { opacity: 0.6; cursor: not-allowed; } 
+  } 
+} 

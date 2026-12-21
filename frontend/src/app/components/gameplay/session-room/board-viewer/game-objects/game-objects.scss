@@ -11,7 +11,7 @@ $dm-gold: #ffc107;
   pointer-events: none;
 }
 
-.tokens-layer {
+.game-objects-layer { //modificado
   position: absolute;
   top: 0;
   left: 0;
@@ -19,10 +19,10 @@ $dm-gold: #ffc107;
   height: 100%;
   pointer-events: none;
 
-  .token-item {
+  .token-wrapper { //modificado
     position: absolute;
     box-sizing: border-box;
-    aspect-ratio: 1 / 1; // Strict 1:1 proportion ensures circular shape
+    aspect-ratio: 1 / 1;
     border-radius: 50%;
     cursor: default;
     user-select: none;
@@ -34,7 +34,7 @@ $dm-gold: #ffc107;
     border: 2px solid #ffffff;
     transition: transform 0.1s ease-out, border-color 0.2s ease;
 
-    img {
+    .token-image { //modificado
       width: 100%;
       height: 100%;
       border-radius: 50%;
@@ -58,7 +58,7 @@ $dm-gold: #ffc107;
       border-color: $dm-gold;
     }
 
-    .token-tag {
+    .token-label { //modificado
       position: absolute;
       bottom: -20px;
       left: 50%;
@@ -73,32 +73,6 @@ $dm-gold: #ffc107;
       white-space: nowrap;
       pointer-events: none;
       z-index: 2;
-    }
-
-    // DM Quick Action Button
-    .dm-quick-scale {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      background: $dm-gold;
-      color: #000000;
-      border: 1px solid #000000;
-      border-radius: 50%;
-      width: 20px;
-      height: 20px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-      z-index: 3;
-      pointer-events: auto;
-
-      &:hover {
-        transform: scale(1.15);
-      }
     }
   }
 }
