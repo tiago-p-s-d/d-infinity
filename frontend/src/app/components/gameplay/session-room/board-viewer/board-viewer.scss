@@ -80,30 +80,6 @@ $primary-hover: #0056b3;
       .measure-capture {
         pointer-events: all;
       }
-
-      .measure-shape {
-        fill: none;
-        stroke: #4dd0ff;
-        stroke-linecap: round;
-
-        &.filled {
-          fill: rgba(77, 208, 255, 0.14);
-        }
-      }
-
-      .measure-dot {
-        fill: #4dd0ff;
-      }
-
-      // Texto discreto: claro com contorno escuro para ler sobre qualquer mapa
-      .measure-label {
-        fill: #ffffff;
-        stroke: rgba(0, 0, 0, 0.85);
-        paint-order: stroke;
-        font-weight: 600;
-        pointer-events: none;
-        user-select: none;
-      }
     }
 
     .obstacle-layer {

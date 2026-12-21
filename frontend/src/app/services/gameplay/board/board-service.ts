@@ -11,6 +11,20 @@ import {
   ObstacleKind,
 } from '../../../interfaces/board.model';
 
+/** Régua de outro usuário, recebida pelo hub. */
+export interface RemoteMeasure {
+  userId: number;
+  userName: string;
+  mode: Exclude<MeasureMode, 'off'>;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Réguas remotas somem após este tempo sem atualização (caso o outro usuário perca a conexão). */
+const REMOTE_MEASURE_TTL_MS = 10_000;
+
 /**
  * Estado do tabuleiro compartilhado na sala: fog of war, objetos que bloqueiam visão e calibragem do grid.
  * A fonte da verdade é o servidor (só o DM escreve); os demais clientes recebem tudo por SignalR.
@@ -29,6 +43,8 @@ export class BoardService {
   // ---- Estado de UI (local) ----
   measureMode = signal<MeasureMode>('off');
   measureSnap = signal(true);
+  remoteMeasures = signal<RemoteMeasure[]>([]);
+  private remoteTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
   // Ferramentas abaixo: somente DM
   activeTool = signal<BoardTool>('none');
@@ -110,5 +126,20 @@ export class BoardService {
       scalePerCell: payload.scalePerCell,
       scaleUnit: payload.scaleUnit,
     });
+  }
+
+  onRemoteMeasure(m: RemoteMeasure): void {
+    this.remoteMeasures.update((list) => [...list.filter((r) => r.userId !== m.userId), m]);
+    clearTimeout(this.remoteTimers.get(m.userId));
+    this.remoteTimers.set(
+      m.userId,
+      setTimeout(() => this.onRemoteMeasureCleared(m.userId), REMOTE_MEASURE_TTL_MS)
+    );
+  }
+
+  onRemoteMeasureCleared(userId: number): void {
+    clearTimeout(this.remoteTimers.get(userId));
+    this.remoteTimers.delete(userId);
+    this.remoteMeasures.update((list) => list.filter((r) => r.userId !== userId));
   }
 }

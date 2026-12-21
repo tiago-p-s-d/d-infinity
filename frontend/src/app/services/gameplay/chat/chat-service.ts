@@ -6,7 +6,7 @@ import { ChatMessage } from '../../../interfaces/chat-message';
 import { MapToken } from '../../../interfaces/map-token.model';
 import { MapTokenService } from '../token/map-token-service';
 import { GridSettings } from '../../../interfaces/board.model';
-import { BoardService } from '../board/board-service';
+import { BoardService, RemoteMeasure } from '../board/board-service';
 import { environment } from '../../../../environments/environment';
 
 export interface MapState {
@@ -66,6 +66,19 @@ export class ChatService {
     }
   }
 
+  /** Compartilha a régua com a sala (o servidor reenvia só aos outros). */
+  public shareMeasure(campaignId: number, m: { mode: string; x1: number; y1: number; x2: number; y2: number }): void {
+    if (this.hubConnection?.state !== signalR.HubConnectionState.Connected) return;
+    this.hubConnection
+      .invoke('ShareMeasure', campaignId, { mode: m.mode, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2 })
+      .catch((err) => console.warn('ShareMeasure rejected by the hub:', err?.message ?? err));
+  }
+
+  public clearMeasure(campaignId: number): void {
+    if (this.hubConnection?.state !== signalR.HubConnectionState.Connected) return;
+    this.hubConnection.invoke('ClearMeasure', campaignId).catch(() => {});
+  }
+
   public startConnection(campaignId: number): void {
     if (
       this.hubConnection &&
@@ -100,6 +113,11 @@ export class ChatService {
     this.hubConnection.on('ReceiveTokenCreated', (token: MapToken) => {
       this.mapTokenService.addTokenIfMissing(token);
     });
+
+    this.hubConnection.on('ReceiveMeasure', (m: RemoteMeasure) => this.board.onRemoteMeasure(m));
+    this.hubConnection.on('ReceiveMeasureCleared', (p: { userId: number }) =>
+      this.board.onRemoteMeasureCleared(p.userId)
+    );
 
     // Fog of war, objetos que bloqueiam visão e calibragem do grid: enviados pelo servidor após o DM salvar.
     this.hubConnection.on('ReceiveFogSettings', (p) => this.board.onFogSettings(p));

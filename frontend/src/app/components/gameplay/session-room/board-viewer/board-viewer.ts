@@ -18,8 +18,10 @@ import { MapToken } from '../../../../interfaces/map-token.model';
 import { MapObstacle, MeasureMode, ObstacleKind } from '../../../../interfaces/board.model';
 import { GameObjects } from './game-objects/game-objects';
 import { BoardTools } from './board-tools/board-tools';
+import { MeasureFigure } from './measure-figure/measure-figure';
 import { MapTokenService } from '../../../../services/gameplay/token/map-token-service';
 import { MapService } from '../../../../services/gameplay/maps/map-service';
+import { ChatService } from '../../../../services/gameplay/chat/chat-service';
 import { BoardService } from '../../../../services/gameplay/board/board-service';
 import { Measurement, measure } from '../../../../utils/measure';
 import {
@@ -35,7 +37,7 @@ const MAX_SCALE = 10;
 @Component({
   selector: 'app-board-viewer',
   standalone: true,
-  imports: [CommonModule, FormsModule, GameObjects, BoardTools],
+  imports: [CommonModule, FormsModule, GameObjects, BoardTools, MeasureFigure],
   templateUrl: './board-viewer.html',
   styleUrl: './board-viewer.scss',
 })
@@ -57,6 +59,7 @@ export class BoardViewer {
   public tokenService = inject(MapTokenService);
   public board = inject(BoardService);
   private mapService = inject(MapService);
+  private chat = inject(ChatService);
 
   private viewport = viewChild<ElementRef<HTMLElement>>('viewport');
 
@@ -111,9 +114,24 @@ export class BoardViewer {
     });
   });
 
-  measurePolygonPoints = computed(() =>
-    (this.measurement()?.polygon ?? []).map((p) => `${p.x},${p.y}`).join(' ')
-  );
+  /** Réguas dos outros usuários, já convertidas para a escala do mapa. */
+  remoteMeasurements = computed(() => {
+    const grid = this.board.grid();
+    const scale = { cellPx: this.cellSize(), perCell: grid?.scalePerCell ?? 1.5, unit: grid?.scaleUnit ?? 'm' };
+    return this.board.remoteMeasures().map((r) => {
+      const start = { x: r.x1, y: r.y1 };
+      const end = { x: r.x2, y: r.y2 };
+      return {
+        userId: r.userId,
+        userName: r.userName,
+        start,
+        end,
+        measurement: measure(r.mode, start, end, scale),
+        // Uma cor estável por usuário para distinguir quem está medindo
+        color: `hsl(${(r.userId * 67) % 360} 85% 65%)`,
+      };
+    });
+  });
 
   readonly measureModes: { id: Exclude<MeasureMode, 'off'>; icon: string; label: string }[] = [
     { id: 'ruler', icon: '📏', label: 'Ruler' },
@@ -181,6 +199,14 @@ export class BoardViewer {
     effect(() => {
       this.board.measureMode();
       untracked(() => this.clearMeasure());
+    });
+
+    // Compartilha a minha régua com a sala enquanto eu meço (no máximo ~20 envios por segundo).
+    effect(() => {
+      const mode = this.board.measureMode();
+      const a = this.measureStart();
+      const b = this.measureEnd();
+      untracked(() => this.pushMeasure(mode, a, b));
     });
 
     // Ao trocar de mapa (ou entrar na sala): carrega tokens e o estado do tabuleiro do mapa ativo.
@@ -290,11 +316,18 @@ export class BoardViewer {
     };
   }
 
-  private snapPoint(p: Point, event: MouseEvent, enabled = this.board.snapToGrid()): Point {
+  /** `toCenter`: encaixa no centro da célula (régua); senão, nos cantos do grid (objetos do DM). */
+  private snapPoint(p: Point, event: MouseEvent, enabled = this.board.snapToGrid(), toCenter = false): Point {
     if (!enabled || event.altKey) return { x: Math.round(p.x), y: Math.round(p.y) };
     const cell = this.cellSize();
     const ox = this.gridOffsetX();
     const oy = this.gridOffsetY();
+    if (toCenter) {
+      return {
+        x: ox + (Math.floor((p.x - ox) / cell) + 0.5) * cell,
+        y: oy + (Math.floor((p.y - oy) / cell) + 0.5) * cell,
+      };
+    }
     return {
       x: ox + Math.round((p.x - ox) / cell) * cell,
       y: oy + Math.round((p.y - oy) / cell) * cell,
@@ -312,6 +345,33 @@ export class BoardViewer {
     }
   }
 
+  private sharing = false;
+  private lastShared = 0;
+  private trailing?: ReturnType<typeof setTimeout>;
+
+  private pushMeasure(mode: MeasureMode, a: Point | null, b: Point | null): void {
+    clearTimeout(this.trailing);
+    const campaignId = this.campaignId();
+    if (campaignId <= 0) return;
+
+    if (mode === 'off' || !a || !b) {
+      if (this.sharing) {
+        this.sharing = false;
+        this.chat.clearMeasure(campaignId);
+      }
+      return;
+    }
+
+    const send = () => {
+      this.sharing = true;
+      this.lastShared = Date.now();
+      this.chat.shareMeasure(campaignId, { mode, x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    };
+    const wait = 50 - (Date.now() - this.lastShared);
+    if (wait <= 0) send();
+    else this.trailing = setTimeout(send, wait); // garante que a posição final sempre seja enviada
+  }
+
   clearMeasure(): void {
     this.measureStart.set(null);
     this.measureEnd.set(null);
@@ -323,11 +383,11 @@ export class BoardViewer {
     event.preventDefault();
 
     const snap = this.board.measureSnap();
-    const start = this.snapPoint(this.toMapPoint(event), event, snap);
+    const start = this.snapPoint(this.toMapPoint(event), event, snap, true);
     this.measureStart.set(start);
     this.measureEnd.set(start);
 
-    const onMove = (e: MouseEvent) => this.measureEnd.set(this.snapPoint(this.toMapPoint(e), e, snap));
+    const onMove = (e: MouseEvent) => this.measureEnd.set(this.snapPoint(this.toMapPoint(e), e, snap, true));
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);

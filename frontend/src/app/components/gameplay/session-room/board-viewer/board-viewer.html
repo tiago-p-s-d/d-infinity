@@ -106,67 +106,32 @@
           (tokenClicked)="onTokenClicked($event)"
         />
 
-        <!-- Régua: figuras de medição locais (cada usuário vê as suas) -->
+        <!-- Régua: figuras dos outros usuários (sempre visíveis) e a minha -->
+        <svg class="layer measure-layer remote" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
+          @for (r of remoteMeasurements(); track r.userId) {
+            <svg:g
+              app-measure-figure
+              [m]="r.measurement"
+              [start]="r.start"
+              [end]="r.end"
+              [scale]="scale()"
+              [color]="r.color"
+              [who]="r.userName"
+            />
+          }
+        </svg>
+
         @if (board.measureMode() !== 'off') {
           <svg class="layer measure-layer" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
             @if (measurement(); as m) {
-              @switch (m.mode) {
-                @case ('ruler') {
-                  <line
-                    class="measure-shape"
-                    [attr.x1]="measureStart()!.x"
-                    [attr.y1]="measureStart()!.y"
-                    [attr.x2]="measureEnd()!.x"
-                    [attr.y2]="measureEnd()!.y"
-                    [attr.stroke-width]="2.5 / scale()"
-                  />
-                  <circle [attr.cx]="measureStart()!.x" [attr.cy]="measureStart()!.y" [attr.r]="4 / scale()" class="measure-dot" />
-                  <circle [attr.cx]="measureEnd()!.x" [attr.cy]="measureEnd()!.y" [attr.r]="4 / scale()" class="measure-dot" />
-                }
-                @case ('circle') {
-                  <circle
-                    class="measure-shape filled"
-                    [attr.cx]="measureStart()!.x"
-                    [attr.cy]="measureStart()!.y"
-                    [attr.r]="m.radiusPx"
-                    [attr.stroke-width]="2.5 / scale()"
-                  />
-                  <line
-                    class="measure-shape"
-                    [attr.x1]="measureStart()!.x"
-                    [attr.y1]="measureStart()!.y"
-                    [attr.x2]="measureEnd()!.x"
-                    [attr.y2]="measureEnd()!.y"
-                    [attr.stroke-width]="1.5 / scale()"
-                    [attr.stroke-dasharray]="6 / scale() + ' ' + 5 / scale()"
-                  />
-                  <circle [attr.cx]="measureStart()!.x" [attr.cy]="measureStart()!.y" [attr.r]="4 / scale()" class="measure-dot" />
-                }
-                @default {
-                  <polygon
-                    class="measure-shape filled"
-                    [attr.points]="measurePolygonPoints()"
-                    [attr.stroke-width]="2.5 / scale()"
-                    stroke-linejoin="round"
-                  />
-                  <circle [attr.cx]="measureStart()!.x" [attr.cy]="measureStart()!.y" [attr.r]="4 / scale()" class="measure-dot" />
-                }
-              }
-
-              <!-- Texto discreto ao lado da figura, com tamanho constante na tela -->
-              <text
-                class="measure-label"
-                [attr.x]="m.anchor.x + 10 / scale()"
-                [attr.y]="m.anchor.y"
-                [attr.font-size]="12 / scale()"
-                [attr.stroke-width]="3 / scale()"
-              >
-                @for (line of m.lines; track $index) {
-                  <tspan [attr.x]="m.anchor.x + 10 / scale()" [attr.dy]="$first ? 0 : '1.3em'">{{ line }}</tspan>
-                }
-              </text>
+              <svg:g
+                app-measure-figure
+                [m]="m"
+                [start]="measureStart()!"
+                [end]="measureEnd()!"
+                [scale]="scale()"
+              />
             }
-
             <rect
               class="measure-capture"
               [attr.width]="mapWidth()"
@@ -259,7 +224,7 @@
 
   @if (board.measureMode() !== 'off') {
     <div class="tool-hint">
-      Drag on the map to measure &middot; Alt toggles grid snapping &middot; Esc clears
+      Drag from cell center to cell center &middot; Alt for free measuring &middot; Esc clears
     </div>
   } @else if (isDm() && board.activeTool() !== 'none') {
     <div class="tool-hint">
