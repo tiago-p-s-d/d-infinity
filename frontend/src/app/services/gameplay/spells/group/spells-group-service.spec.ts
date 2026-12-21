@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
-import { SpellsGroupService } from './spells-group-service';
+import { SpellGroupService } from './spells-group-service';
 
-describe('SpellsGroupService', () => {
-  let service: SpellsGroupService;
+describe('SpellGroupService', () => {
+  let service: SpellGroupService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(SpellsGroupService);
+    service = TestBed.inject(SpellGroupService);
   });
 
   it('should be created', () => {

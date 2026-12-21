@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
-import { MapsGroupService } from './maps-group-service';
+import { MapGroupService } from './maps-group-service';
 
-describe('MapsGroupService', () => {
-  let service: MapsGroupService;
+describe('MapGroupService', () => {
+  let service: MapGroupService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(MapsGroupService);
+    service = TestBed.inject(MapGroupService);
   });
 
   it('should be created', () => {
