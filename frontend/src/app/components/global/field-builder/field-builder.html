@@ -1,28 +1,123 @@
 <div class="field-builder-container">
-  <label class="section-label">Structure Definitions</label>
-  
+  @if (title) {
+    <div class="builder-header">
+      <label class="section-label">{{ title }}</label>
+      @if (subtitle) {
+        <span class="builder-helper">{{ subtitle }}</span>
+      }
+    </div>
+  }
+
   <div class="fields-list">
     @for (field of fields; track $index) {
       <div class="field-row card-bg">
+        <!-- Field Display Name -->
         <div class="input-group">
-          <input [(ngModel)]="field.name" placeholder="Field Name (ex: Gold, Str)">
+          <label>Label</label>
+          <input 
+            type="text" 
+            [(ngModel)]="field.label" 
+            (ngModelChange)="onLabelChange(field, $index)"
+            placeholder="Ex: Known Spells, Strength, HP">
         </div>
-        
+
+        <!-- Field System Key -->
         <div class="input-group">
-          <select [(ngModel)]="field.type">
-            <option value="number">Number </option>
-            <option value="string">Text </option>
-            <option value="boolean">Checkbox </option>
+          <label>Key</label>
+          <input 
+            type="text" 
+            [(ngModel)]="field.key" 
+            (ngModelChange)="emitChanges()"
+            placeholder="Ex: known_spells, str, hp">
+        </div>
+
+        <!-- Data Type -->
+        <div class="input-group">
+          <label>Type</label>
+          <select [(ngModel)]="field.type" (ngModelChange)="onTypeChange(field)">
+            <option value="number">Number</option>
+            <option value="string">Text</option>
+            <option value="textarea">Long Text</option>
+            <option value="boolean">Boolean</option>
+            <option value="entity_reference">Compendium Reference</option>
+            <option value="resource_tracker">Resource Tracker (Bar)</option>
           </select>
         </div>
 
-        <button type="button" class="btn-remove" (click)="removeField($index)" title="Remove field">
-          <h1>-</h1></button>
+        <!-- Direct / Default Value -->
+        <div class="input-group">
+          <label>Value / Default</label>
+          @if (field.isArray) {
+            <input 
+              type="text" 
+              [(ngModel)]="field.value" 
+              (ngModelChange)="emitChanges()"
+              placeholder="Ex: [1, 5, 12] (ID array)">
+          } @else if (field.type === 'boolean') {
+            <select [(ngModel)]="field.value" (ngModelChange)="emitChanges()">
+              <option [ngValue]="false">False</option>
+              <option [ngValue]="true">True</option>
+            </select>
+          } @else if (field.type === 'number' || field.type === 'resource_tracker') {
+            <input 
+              type="number" 
+              [(ngModel)]="field.value" 
+              (ngModelChange)="emitChanges()"
+              placeholder="0">
+          } @else {
+            <input 
+              type="text" 
+              [(ngModel)]="field.value" 
+              (ngModelChange)="emitChanges()"
+              placeholder="Value or default...">
+          }
         </div>
+
+        <!-- Remove Button -->
+        <button type="button" class="btn-remove" (click)="removeField($index)" title="Remove field">
+          &times;
+        </button>
+
+        <!-- Secondary Row Options (Compendium, List toggle, Token bar) -->
+        <div class="row-options-container">
+          <!-- List / Array Toggle -->
+          <label class="toggle-option">
+            <input 
+              type="checkbox" 
+              [(ngModel)]="field.isArray" 
+              (ngModelChange)="onArrayToggle(field)">
+            <span>List of items / ID Array</span>
+          </label>
+
+          <!-- Compendium Target (When entity_reference) -->
+          @if (field.type === 'entity_reference') {
+            <div class="inline-select-group">
+              <label>Compendium:</label>
+              <select [(ngModel)]="field.dataSource" (ngModelChange)="emitChanges()">
+                <option value="spells">Spell Compendium (Spell IDs)</option>
+                <option value="inventory_items">Items & Equipment (Item IDs)</option>
+                <option value="skills">Skills & Maneuvers (Skill IDs)</option>
+                <option value="traits">Features & Traits (Trait IDs)</option>
+              </select>
+            </div>
+          }
+
+          <!-- Token Bar Toggle (When resource_tracker) -->
+          @if (field.type === 'resource_tracker') {
+            <label class="toggle-option highlight-toggle">
+              <input 
+                type="checkbox" 
+                [(ngModel)]="field.isTokenBar" 
+                (ngModelChange)="emitChanges()">
+              <span>Display as floating bar over board token</span>
+            </label>
+          }
+        </div>
+      </div>
     }
   </div>
 
   <button type="button" class="btn-add-dashed" (click)="addField()">
-    <i class="fas fa-plus"></i> Add another field?
+    <i class="fas fa-plus"></i> {{ addFieldButtonText }}
   </button>
 </div>

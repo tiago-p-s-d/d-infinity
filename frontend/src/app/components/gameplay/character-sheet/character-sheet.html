@@ -16,15 +16,15 @@
         </div>
 
         <div class="full-field" style="margin-top: 1.5rem;">
-      <app-field-builder 
-        (onSchemaChange)="updateSchema($event)"
-        [initialFields]="currentFields">
-      </app-field-builder>
-    </div>
+          <app-field-builder title="Sheet Attributes"
+            subtitle="Define base statistics, trackers, or spell compendium links." addFieldButtonText="Add Attribute"
+            [initialFields]="currentFields" (onSchemaChange)="updateSchema($event)">
+          </app-field-builder>
+        </div>
 
         <div class="form-actions">
           @if (isEditing) {
-            <button type="button" class="btn-secondary" (click)="resetForm()">Cancel</button>
+          <button type="button" class="btn-secondary" (click)="resetForm()">Cancel</button>
           }
           <button type="submit" class="btn-primary" [disabled]="sheetForm.invalid">
             {{ isEditing ? 'Update Sheet' : 'Create Sheet' }}
@@ -35,19 +35,19 @@
 
     <div class="systems-grid">
       @for (sheet of sheets(); track sheet.id) {
-        <div class="system-card">
-          <div class="card-header-flex">
-            <h3>{{ sheet.name }}</h3>
-            <div class="card-actions">
-              <app-edit-button (onClick)="onEdit(sheet)"></app-edit-button>
-              <app-delete-button (onClick)="onDelete(sheet)"></app-delete-button>
-            </div>
-          </div>
-          
-          <div class="stats-mini">
-            <span><strong>Fields:</strong> {{ sheet.definitions }}</span>
+      <div class="system-card">
+        <div class="card-header-flex">
+          <h3>{{ sheet.name }}</h3>
+          <div class="card-actions">
+            <app-edit-button (onClick)="onEdit(sheet)"></app-edit-button>
+            <app-delete-button (onClick)="onDelete(sheet)"></app-delete-button>
           </div>
         </div>
+
+        <div class="stats-mini">
+          <span><strong>Fields:</strong> {{ sheet.definitions }}</span>
+        </div>
+      </div>
       }
     </div>
   </div>
