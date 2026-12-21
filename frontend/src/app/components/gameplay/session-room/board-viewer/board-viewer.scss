@@ -19,66 +19,107 @@ $primary-hover: #0056b3;
   position: relative;
   overflow: hidden;
   background-color: $bg-dark;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  user-select: none;
+  cursor: grab;
 
-  .map-container {
-    width: 100%;
-    height: 100%;
+  &.panning {
+    cursor: grabbing;
+  }
+
+  &.drawing {
+    cursor: crosshair;
+  }
+
+  // Palco na resolução natural da imagem: as coordenadas (tokens, objetos, grid) são pixels da imagem
+  // e não dependem do tamanho da janela. A câmera é só um translate + scale.
+  .map-transform {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+
+    .active-map {
+      display: block;
+      max-width: none;
+      max-height: none;
+      width: 100%;
+      height: 100%;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    .layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+
+    .grid-overlay {
+      z-index: 5;
+    }
+
+    .fog-layer {
+      z-index: 8;
+    }
+
+    app-game-objects {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .obstacle-layer {
+      z-index: 15;
+
+      .obstacle-hit {
+        pointer-events: stroke;
+        cursor: pointer;
+      }
+
+      .obstacle-preview {
+        pointer-events: none;
+      }
+
+      .tool-capture {
+        pointer-events: all;
+      }
+
+      &.tool-active .obstacle-hit {
+        pointer-events: none;
+      }
+    }
+  }
+
+  .empty-map {
+    position: absolute;
+    inset: 0;
+    color: $text-muted;
+    font-size: 1.1rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: auto;
+    gap: 0.5rem;
+  }
 
-    // Anchor wrapper matches the natural image bounds
-    .map-transform {
-      position: relative;
-      display: inline-block;
-      transition: transform 0.15s ease-out;
-      transform-origin: center center;
-
-      .active-map {
-        display: block;
-        max-width: 90vw;
-        max-height: 90vh;
-        width: auto;
-        height: auto;
-        box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
-        user-select: none;
-        pointer-events: none;
-      }
-
-      // SVG grid overlay pinned over map
-      .grid-overlay {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        z-index: 5;
-      }
-
-      // Token layer
-      app-game-objects {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        z-index: 10;
-      }
-    }
-
-    .empty-map {
-      color: $text-muted;
-      font-size: 1.1rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
+  .tool-hint {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid $border-color;
+    color: $text-main;
+    font-size: 0.8rem;
+    pointer-events: none;
   }
 
   /* Actions Toolbar */
@@ -136,56 +177,14 @@ $primary-hover: #0056b3;
         gap: 0.5rem;
         transition: all 0.2s ease;
 
-        &:hover {
+        &:hover,
+        &.active {
           background-color: rgba(255, 255, 255, 0.08);
           color: #ffffff;
         }
-      }
 
-      /* DM Grid Size Adjuster */
-      .grid-controls {
-        display: flex;
-        align-items: center;
-        border-left: 1px solid $border-color;
-        padding-left: 0.6rem;
-        gap: 0.3rem;
-
-        .control-label {
-          font-size: 0.78rem;
-          color: $text-muted;
-          font-weight: 600;
-          text-transform: uppercase;
-        }
-
-        .btn-tool {
-          background: transparent;
-          border: none;
-          color: $text-main;
-          width: 26px;
-          height: 26px;
-          cursor: pointer;
-          font-size: 0.95rem;
-          font-weight: bold;
-          border-radius: 4px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: background 0.2s ease;
-
-          &:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-            color: $primary-blue;
-          }
-        }
-
-        .grid-display {
-          font-family: 'Fira Code', monospace;
-          font-size: 0.8rem;
-          color: #ffffff;
-          padding: 0 0.3rem;
-          min-width: 42px;
-          text-align: center;
-          user-select: none;
+        &.active {
+          box-shadow: inset 0 0 0 1px $primary-blue;
         }
       }
 
@@ -193,8 +192,6 @@ $primary-hover: #0056b3;
       .zoom-controls {
         display: flex;
         align-items: center;
-        border-left: 1px solid $border-color;
-        padding-left: 0.6rem;
 
         .btn-zoom {
           background: transparent;

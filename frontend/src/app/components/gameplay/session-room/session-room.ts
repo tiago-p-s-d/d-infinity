@@ -29,7 +29,6 @@ export class SessionRoom implements OnInit, OnDestroy {
   campaignId = signal<number>(0);
   currentMapUrl = signal<string>('');
   currentMapId = signal<number>(0);
-  currentZoom = signal<number>(1.0);
   currentGridCellSize = signal<number>(70);
   isDm = signal<boolean>(false);
 
@@ -50,7 +49,6 @@ export class SessionRoom implements OnInit, OnDestroy {
       if (state && state.campaignId === this.campaignId() && state.mapUrl) {
         this.currentMapId.set(state.mapId);
         this.currentMapUrl.set(state.mapUrl);
-        this.currentZoom.set(state.zoom || 1.0);
         if (state.gridCellSize && state.gridCellSize > 0) {
           this.currentGridCellSize.set(state.gridCellSize);
         }
@@ -174,10 +172,9 @@ export class SessionRoom implements OnInit, OnDestroy {
           } 
 
           this.parsedDefinitions.set(defs);
-          console.log('DEBUG: Estado pronto para abrir modal. showSheetModal -> true', { sheet, vals, defs });
           this.showSheetModal.set(true);
         },
-        error: (err) => console.error('DEBUG: Erro na requisição da ficha ou do modelo:', err) 
+        error: (err) => console.error('Erro ao carregar a ficha ou o modelo:', err) 
       });
   }
 
@@ -211,26 +208,16 @@ export class SessionRoom implements OnInit, OnDestroy {
     this.currentMapUrl.set(map.mapImage);
     const gridSize = (map as any).gridCellSize || this.currentGridCellSize();
     this.currentGridCellSize.set(gridSize);
-    this.chatService.updateMapState(this.campaignId(), map.id, map.mapImage, this.currentZoom(), gridSize);
+    this.chatService.updateMapState(this.campaignId(), map.id, map.mapImage, 1.0, gridSize);
   }
 
   onMapChanged(newMapUrl: string): void {
     if (!this.isDm()) return;
     this.currentMapUrl.set(newMapUrl);
-    this.chatService.updateMapState(this.campaignId(), this.currentMapId(), newMapUrl, this.currentZoom(), this.currentGridCellSize());
+    this.chatService.updateMapState(this.campaignId(), this.currentMapId(), newMapUrl, 1.0, this.currentGridCellSize());
   }
 
-  onZoomChanged(newZoom: number): void {
-    if (!this.isDm()) return;
-    this.currentZoom.set(newZoom);
-    this.chatService.updateMapState(this.campaignId(), this.currentMapId(), this.currentMapUrl(), newZoom, this.currentGridCellSize());
-  }
 
-  onGridCellSizeChanged(newGridSize: number): void {
-    if (!this.isDm()) return;
-    this.currentGridCellSize.set(newGridSize);
-    this.chatService.updateMapState(this.campaignId(), this.currentMapId(), this.currentMapUrl(), this.currentZoom(), newGridSize);
-  }
 
   onTokenMoved(payload: { tokenId: number; coordX: number; coordY: number }): void {
     this.chatService.moveToken(this.campaignId(), payload);

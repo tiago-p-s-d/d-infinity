@@ -1,16 +1,40 @@
-import { Component, input, output, signal, inject, computed, effect } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CampaignMap } from '../../../../interfaces/map.model';
+import { MapToken } from '../../../../interfaces/map-token.model';
+import { MapObstacle, ObstacleKind } from '../../../../interfaces/board.model';
 import { GameObjects } from './game-objects/game-objects';
+import { BoardTools } from './board-tools/board-tools';
 import { MapTokenService } from '../../../../services/gameplay/token/map-token-service';
 import { MapService } from '../../../../services/gameplay/maps/map-service';
-import { MapToken } from '../../../../interfaces/map-token.model'; //modificado
+import { BoardService } from '../../../../services/gameplay/board/board-service';
+import {
+  Point,
+  pointInPolygon,
+  polygonToSvgPoints,
+  visibilityPolygon,
+} from '../../../../utils/visibility';
+
+const MIN_SCALE = 0.1;
+const MAX_SCALE = 4;
 
 @Component({
   selector: 'app-board-viewer',
   standalone: true,
-  imports: [CommonModule, FormsModule, GameObjects],
+  imports: [CommonModule, FormsModule, GameObjects, BoardTools],
   templateUrl: './board-viewer.html',
   styleUrl: './board-viewer.scss',
 })
@@ -21,47 +45,93 @@ export class BoardViewer {
   currentUserId = input<number>(0);
   currentCharacterSheetId = input<number>(0);
   isDm = input<boolean>(false);
-  zoom = input<number>(1.0);
+  /** Tamanho da célula vindo do estado da sala; vale até o servidor enviar a calibragem salva do mapa. */
   gridCellSize = input<number>(70);
 
   mapChanged = output<string>();
   mapSelected = output<CampaignMap>();
-  zoomChanged = output<number>();
   tokenMovedSignalR = output<{ tokenId: number; coordX: number; coordY: number }>();
-  gridCellSizeChanged = output<number>(); //modificado
-  openCharacterSheet = output<number>(); //modificado
+  openCharacterSheet = output<number>();
 
   public tokenService = inject(MapTokenService);
+  public board = inject(BoardService);
   private mapService = inject(MapService);
 
-  activeGridCellSize = signal<number>(70); //modificado
+  private viewport = viewChild<ElementRef<HTMLElement>>('viewport');
 
+  // ---- Câmera (local a cada usuário): zoom com a roda e arrastar para mover ----
+  scale = signal(1);
+  panX = signal(0);
+  panY = signal(0);
+  isPanning = signal(false);
+  mapWidth = signal(0);
+  mapHeight = signal(0);
+
+  stageTransform = computed(
+    () => `translate(${this.panX()}px, ${this.panY()}px) scale(${this.scale()})`
+  );
+
+  // ---- Grid ----
+  cellSize = computed(() => this.board.grid()?.cellSize ?? this.gridCellSize());
+  gridOffsetX = computed(() => this.board.grid()?.offsetX ?? 0);
+  gridOffsetY = computed(() => this.board.grid()?.offsetY ?? 0);
+
+  // ---- UI ----
   availableMaps = signal<CampaignMap[]>([]);
   loadingMaps = signal<boolean>(false);
   showMapModal = signal<boolean>(false);
   showTokenModal = signal<boolean>(false);
+  showTools = signal<boolean>(false);
 
   newMapInput = '';
   newTokenName = '';
   newTokenImage = '';
 
-  constructor() {
-    effect(() => { //modificado
-      const incomingSize = this.gridCellSize(); //modificado
-      if (incomingSize > 0) { //modificado
-        this.activeGridCellSize.set(incomingSize); //modificado
-      } //modificado
-    }); //modificado
+  // ---- Desenho de objetos (DM) ----
+  drawStart = signal<Point | null>(null);
+  drawCursor = signal<Point | null>(null);
+  toolError = signal<string>('');
 
-    effect(() => {
-      const mapId = this.currentMapId();
-      if (mapId > 0) {
-        this.tokenService.loadTokensByMap(mapId).subscribe({
-          error: (err) => console.error('Error loading tokens for map:', err),
-        });
-      }
+  // ---- Fog of war ----
+  /** O DM vê tudo, exceto quando liga a prévia "ver como jogador". */
+  viewingAsPlayer = computed(() => !this.isDm() || this.board.previewAsPlayer());
+  fogActive = computed(() => this.board.fogEnabled());
+
+  private isVisionSource = (t: MapToken) => !t.ownerIsDm && t.ownerUserId != null;
+
+  private visionPolygons = computed<Point[][]>(() => {
+    if (!this.fogActive()) return [];
+    const cell = this.cellSize();
+    const radius = this.board.visionRadius() * cell;
+    const blockers = this.board.obstacles().filter((o) => o.blocksVision);
+
+    return this.tokenService
+      .tokens()
+      .filter(this.isVisionSource)
+      .map((t) => {
+        const half = (cell * (t.size || 1)) / 2;
+        return visibilityPolygon({ x: t.coordX + half, y: t.coordY + half }, radius, blockers);
+      });
+  });
+
+  fogPolygonPoints = computed(() => this.visionPolygons().map(polygonToSvgPoints));
+  fogOpacity = computed(() => (this.viewingAsPlayer() ? 1 : 0.45));
+  fogBlur = computed(() => Math.max(2, this.cellSize() * 0.12));
+
+  /** Tokens que o usuário pode ver: com fog ativo, jogadores só enxergam o que está no raio de visão. */
+  visibleTokens = computed<MapToken[]>(() => {
+    const tokens = this.tokenService.tokens();
+    if (!this.fogActive() || !this.viewingAsPlayer()) return tokens;
+
+    const polygons = this.visionPolygons();
+    const cell = this.cellSize();
+    return tokens.filter((t) => {
+      if (this.isVisionSource(t)) return true;
+      const half = (cell * (t.size || 1)) / 2;
+      const center = { x: t.coordX + half, y: t.coordY + half };
+      return polygons.some((p) => pointInPolygon(center, p));
     });
-  }
+  });
 
   canCreateToken = computed(() => {
     const hasMap = this.currentMapId() > 0 || Boolean(this.currentMapUrl());
@@ -76,19 +146,197 @@ export class BoardViewer {
     return !alreadyHasToken;
   });
 
-  decreaseGridSize(): void { //modificado
-    if (!this.isDm()) return; //modificado
-    const newSize = Math.max(20, this.activeGridCellSize() - 5); //modificado
-    this.activeGridCellSize.set(newSize); //modificado
-    this.gridCellSizeChanged.emit(newSize); //modificado
-  } //modificado
+  constructor() {
+    // Ao trocar de mapa (ou entrar na sala): carrega tokens e o estado do tabuleiro do mapa ativo.
+    effect(() => {
+      const mapId = this.currentMapId();
+      const campaignId = this.campaignId();
+      if (mapId <= 0 || campaignId <= 0) return;
 
-  increaseGridSize(): void { //modificado
-    if (!this.isDm()) return; //modificado
-    const newSize = Math.min(200, this.activeGridCellSize() + 5); //modificado
-    this.activeGridCellSize.set(newSize); //modificado
-    this.gridCellSizeChanged.emit(newSize); //modificado
-  } //modificado
+      untracked(() => {
+        this.tokenService.loadTokensByMap(mapId, campaignId).subscribe({
+          error: (err) => console.error('Error loading tokens for map:', err),
+        });
+        this.board.load(campaignId).subscribe({
+          error: (err) => console.error('Error loading board state:', err),
+        });
+      });
+    });
+  }
+
+  // ======================= Câmera =======================
+
+  onMapLoaded(event: Event): void {
+    const img = event.target as HTMLImageElement;
+    this.mapWidth.set(img.naturalWidth);
+    this.mapHeight.set(img.naturalHeight);
+    this.fitToView();
+  }
+
+  fitToView(): void {
+    const vp = this.viewport()?.nativeElement;
+    const w = this.mapWidth();
+    const h = this.mapHeight();
+    if (!vp || !w || !h) return;
+
+    const fit = Math.min(vp.clientWidth / w, vp.clientHeight / h) * 0.95;
+    const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, fit));
+    this.scale.set(scale);
+    this.panX.set((vp.clientWidth - w * scale) / 2);
+    this.panY.set((vp.clientHeight - h * scale) / 2);
+  }
+
+  onWheel(event: WheelEvent): void {
+    event.preventDefault();
+    const vp = this.viewport()?.nativeElement;
+    if (!vp) return;
+
+    const rect = vp.getBoundingClientRect();
+    // deltaMode 1 = linhas (mouses com roda "clicada"); normaliza para pixels
+    const delta = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
+    this.zoomAt(event.clientX - rect.left, event.clientY - rect.top, this.scale() * Math.exp(-delta * 0.0015));
+  }
+
+  /** Muda o zoom mantendo o ponto (cx, cy) do viewport parado sob o cursor. */
+  private zoomAt(cx: number, cy: number, nextScale: number): void {
+    const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale));
+    const ratio = next / this.scale();
+    this.panX.set(cx - (cx - this.panX()) * ratio);
+    this.panY.set(cy - (cy - this.panY()) * ratio);
+    this.scale.set(next);
+  }
+
+  zoomIn(): void {
+    this.zoomFromCenter(1.2);
+  }
+
+  zoomOut(): void {
+    this.zoomFromCenter(1 / 1.2);
+  }
+
+  private zoomFromCenter(factor: number): void {
+    const vp = this.viewport()?.nativeElement;
+    if (!vp) return;
+    this.zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, this.scale() * factor);
+  }
+
+  onViewportMouseDown(event: MouseEvent): void {
+    const panWithLeft = event.button === 0 && this.board.activeTool() === 'none';
+    if (!panWithLeft && event.button !== 1) return;
+
+    event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originX = this.panX();
+    const originY = this.panY();
+    this.isPanning.set(true);
+
+    const onMove = (e: MouseEvent) => {
+      this.panX.set(originX + e.clientX - startX);
+      this.panY.set(originY + e.clientY - startY);
+    };
+    const onUp = () => {
+      this.isPanning.set(false);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }
+
+  /** Converte coordenadas da tela em pixels da imagem do mapa. */
+  private toMapPoint(event: MouseEvent): Point {
+    const rect = this.viewport()!.nativeElement.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left - this.panX()) / this.scale(),
+      y: (event.clientY - rect.top - this.panY()) / this.scale(),
+    };
+  }
+
+  private snapPoint(p: Point, event: MouseEvent): Point {
+    if (!this.board.snapToGrid() || event.altKey) return { x: Math.round(p.x), y: Math.round(p.y) };
+    const cell = this.cellSize();
+    const ox = this.gridOffsetX();
+    const oy = this.gridOffsetY();
+    return {
+      x: ox + Math.round((p.x - ox) / cell) * cell,
+      y: oy + Math.round((p.y - oy) / cell) * cell,
+    };
+  }
+
+  // ======================= Objetos que bloqueiam visão (DM) =======================
+
+  onToolMouseMove(event: MouseEvent): void {
+    if (this.drawStart()) this.drawCursor.set(this.snapPoint(this.toMapPoint(event), event));
+  }
+
+  onToolClick(event: MouseEvent): void {
+    const tool = this.board.activeTool();
+    if (tool === 'none' || !this.isDm()) return;
+
+    const point = this.snapPoint(this.toMapPoint(event), event);
+    const start = this.drawStart();
+    if (!start) {
+      this.drawStart.set(point);
+      this.drawCursor.set(point);
+      return;
+    }
+    if (start.x === point.x && start.y === point.y) return;
+
+    this.createObstacle(tool, start, point);
+    // Continua encadeando: o fim deste segmento é o começo do próximo (Esc ou botão direito termina).
+    this.drawStart.set(point);
+  }
+
+  cancelDrawing(event?: Event): void {
+    event?.preventDefault();
+    this.drawStart.set(null);
+    this.drawCursor.set(null);
+  }
+
+  private createObstacle(kind: ObstacleKind, a: Point, b: Point): void {
+    this.board
+      .createObstacle(this.campaignId(), {
+        kind,
+        x1: a.x,
+        y1: a.y,
+        x2: b.x,
+        y2: b.y,
+        blocksVision: this.board.newObstacleBlocksVision(),
+      })
+      .subscribe({
+        next: () => this.toolError.set(''),
+        error: (err) => this.toolError.set(err.error?.message ?? 'Could not create the object.'),
+      });
+  }
+
+  selectObstacle(event: MouseEvent, obstacle: MapObstacle): void {
+    event.stopPropagation();
+    this.board.selectedObstacleId.set(obstacle.id);
+  }
+
+  obstacleStroke(o: MapObstacle): string {
+    return o.kind === 'door' ? '#d9822b' : o.kind === 'window' ? '#5ec8ff' : '#ffb020';
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (!this.isDm()) return;
+    const target = event.target as HTMLElement | null;
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+
+    if (event.key === 'Escape') {
+      if (this.drawStart()) this.cancelDrawing();
+      else this.board.activeTool.set('none');
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && this.board.selectedObstacleId() != null) {
+      event.preventDefault();
+      this.board.deleteObstacle(this.campaignId(), this.board.selectedObstacleId()!).subscribe({
+        error: (err) => this.toolError.set(err.error?.message ?? 'Could not delete the object.'),
+      });
+    }
+  }
+
+  // ======================= Tokens =======================
 
   onFileSelected(event: Event): void {
     const inputEl = event.target as HTMLInputElement;
@@ -113,27 +361,44 @@ export class BoardViewer {
       return;
     }
 
-    this.tokenService.createToken({
-      name: this.newTokenName.trim(),
-      tokenImage: this.newTokenImage.trim(),
-      mapId: mapId,
-      characterSheetId: sheetId > 0 ? sheetId : null,
-      ownerUserId: userId > 0 ? userId : null,
-      coordX: 50,
-      coordY: 50,
-      size: 1.0,
-    } as any).subscribe({
-      next: () => {
-        this.newTokenName = '';
-        this.newTokenImage = '';
-        this.showTokenModal.set(false);
-      },
-      error: (err) => {
-        const errorDetail = err.error?.message || err.message || 'Unknown error';
-        console.error('Error creating token:', errorDetail, err);
-        alert(`Failed to create token: ${errorDetail}`);
-      },
-    });
+    // Nasce no centro do que o usuário está vendo, alinhado ao grid.
+    const vp = this.viewport()?.nativeElement;
+    const center = vp
+      ? {
+          x: (vp.clientWidth / 2 - this.panX()) / this.scale(),
+          y: (vp.clientHeight / 2 - this.panY()) / this.scale(),
+        }
+      : { x: 0, y: 0 };
+    const cell = this.cellSize();
+    const ox = this.gridOffsetX();
+    const oy = this.gridOffsetY();
+    const coordX = ox + Math.max(0, Math.round((center.x - ox) / cell)) * cell;
+    const coordY = oy + Math.max(0, Math.round((center.y - oy) / cell)) * cell;
+
+    this.tokenService
+      .createToken({
+        campaignId: this.campaignId(),
+        name: this.newTokenName.trim(),
+        tokenImage: this.newTokenImage.trim(),
+        mapId,
+        characterSheetId: sheetId > 0 ? sheetId : null,
+        ownerUserId: userId > 0 ? userId : null,
+        coordX,
+        coordY,
+        size: 1.0,
+      })
+      .subscribe({
+        next: () => {
+          this.newTokenName = '';
+          this.newTokenImage = '';
+          this.showTokenModal.set(false);
+        },
+        error: (err) => {
+          const errorDetail = err.error?.message || err.message || 'Unknown error';
+          console.error('Error creating token:', errorDetail, err);
+          alert(`Failed to create token: ${errorDetail}`);
+        },
+      });
   }
 
   onTokenMoved(event: { tokenId: number; coordX: number; coordY: number }): void {
@@ -141,14 +406,13 @@ export class BoardViewer {
     this.tokenMovedSignalR.emit(event);
   }
 
-  onTokenClicked(token: MapToken): void { //modificado
-    console.log('DEBUG: BoardViewer recebeu clique no token:', token); //modificado
-    if (token.characterSheetId && token.characterSheetId > 0) { //modificado
-      this.openCharacterSheet.emit(token.characterSheetId); //modificado
-    } else { //modificado
-      console.warn('DEBUG: Token não tem characterSheetId associado!', token); //modificado
-    } //modificado
-  } //modificado
+  onTokenClicked(token: MapToken): void {
+    if (token.characterSheetId && token.characterSheetId > 0) {
+      this.openCharacterSheet.emit(token.characterSheetId);
+    }
+  }
+
+  // ======================= Mapas =======================
 
   openMapSelector(): void {
     if (!this.isDm()) return;
@@ -172,23 +436,22 @@ export class BoardViewer {
 
   selectSavedMap(map: CampaignMap): void {
     const cId = this.campaignId();
+    this.showMapModal.set(false);
+
+    const announce = () => {
+      this.mapChanged.emit(map.mapImage);
+      this.mapSelected.emit(map);
+    };
 
     if (cId > 0 && map.id > 0) {
+      // Só avisa os jogadores depois de salvar: eles recarregam tokens/fog do mapa ativo no servidor.
       this.mapService.setActiveMap(cId, map.id).subscribe({
-        next: () => console.log(`Map ${map.id} successfully saved as active for campaign ${cId}`),
-        error: (err) => console.error('Error saving active map to database:', err)
+        next: announce,
+        error: (err) => console.error('Error saving active map to database:', err),
       });
+    } else {
+      announce();
     }
-
-    const customGridSize = (map as any).gridCellSize; //modificado
-    if (customGridSize && customGridSize > 0) { //modificado
-      this.activeGridCellSize.set(customGridSize); //modificado
-      this.gridCellSizeChanged.emit(customGridSize); //modificado
-    } //modificado
-
-    this.mapChanged.emit(map.mapImage);
-    this.mapSelected.emit(map);
-    this.showMapModal.set(false);
   }
 
   applyCustomUrl(): void {
@@ -197,19 +460,5 @@ export class BoardViewer {
       this.newMapInput = '';
       this.showMapModal.set(false);
     }
-  }
-
-  zoomIn(): void {
-    const nextZoom = Math.min(Number((this.zoom() + 0.1).toFixed(1)), 3.0);
-    this.zoomChanged.emit(nextZoom);
-  }
-
-  zoomOut(): void {
-    const nextZoom = Math.max(Number((this.zoom() - 0.1).toFixed(1)), 0.3);
-    this.zoomChanged.emit(nextZoom);
-  }
-
-  resetZoom(): void {
-    this.zoomChanged.emit(1.0);
   }
 }

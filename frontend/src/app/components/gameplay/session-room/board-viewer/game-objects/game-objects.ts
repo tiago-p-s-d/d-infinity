@@ -14,44 +14,47 @@ export class GameObjects {
   currentUserId = input<number>(0);
   isDm = input<boolean>(false);
   cellSize = input<number>(50);
-  zoom = input<number>(1.0); //modificado
+  /** Deslocamento do grid em pixels da imagem; o encaixe dos tokens respeita a mesma calibragem. */
+  offsetX = input<number>(0);
+  offsetY = input<number>(0);
+  /** Escala atual da câmera, para converter o movimento do mouse em pixels do mapa. */
+  zoom = input<number>(1.0);
 
   tokenMoved = output<{ tokenId: number; coordX: number; coordY: number }>();
-  tokenClicked = output<MapToken>(); //modificado
+  tokenClicked = output<MapToken>(); 
 
   canMove(token: MapToken): boolean {
     return this.isDm() || (token.ownerUserId === this.currentUserId() && this.currentUserId() > 0);
   }
 
-  onTokenDblClick(event: MouseEvent, token: MapToken): void { //modificado
-    event.stopPropagation(); //modificado
-    event.preventDefault(); //modificado
-    console.log('DEBUG: Double click disparado no token:', token); //modificado
-    this.tokenClicked.emit(token); //modificado
-  } //modificado
+  onTokenDblClick(event: MouseEvent, token: MapToken): void {
+    event.stopPropagation();
+    event.preventDefault();
+    this.tokenClicked.emit(token);
+  }
 
   onMouseDown(event: MouseEvent, token: MapToken): void {
     if (event.button !== 0 || !this.canMove(token)) return;
 
-    event.stopPropagation(); //modificado
+    event.stopPropagation(); 
 
     const startX = event.clientX;
     const startY = event.clientY;
-    const initialCoordX = token.coordX; //modificado
-    const initialCoordY = token.coordY; //modificado
-    const currentZoom = Math.max(0.1, this.zoom()); //modificado
+    const initialCoordX = token.coordX; 
+    const initialCoordY = token.coordY; 
+    const currentZoom = Math.max(0.1, this.zoom()); 
 
     let currentX = initialCoordX;
     let currentY = initialCoordY;
-    let hasMoved = false; //modificado
+    let hasMoved = false; 
 
     const onMouseMove = (moveEvent: MouseEvent) => {
-      hasMoved = true; //modificado
-      const deltaX = (moveEvent.clientX - startX) / currentZoom; //modificado
-      const deltaY = (moveEvent.clientY - startY) / currentZoom; //modificado
+      hasMoved = true; 
+      const deltaX = (moveEvent.clientX - startX) / currentZoom; 
+      const deltaY = (moveEvent.clientY - startY) / currentZoom; 
 
-      currentX = Math.max(0, Math.round(initialCoordX + deltaX)); //modificado
-      currentY = Math.max(0, Math.round(initialCoordY + deltaY)); //modificado
+      currentX = Math.max(0, Math.round(initialCoordX + deltaX)); 
+      currentY = Math.max(0, Math.round(initialCoordY + deltaY)); 
 
       token.coordX = currentX;
       token.coordY = currentY;
@@ -61,17 +64,17 @@ export class GameObjects {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
 
-      if (hasMoved) { //modificado
-        const snapped = this.snapToGrid(currentX, currentY); //modificado
-        token.coordX = snapped.x; //modificado
-        token.coordY = snapped.y; //modificado
+      if (hasMoved) { 
+        const snapped = this.snapToGrid(currentX, currentY); 
+        token.coordX = snapped.x; 
+        token.coordY = snapped.y; 
 
-        this.tokenMoved.emit({ //modificado
-          tokenId: token.id, //modificado
-          coordX: snapped.x, //modificado
-          coordY: snapped.y, //modificado
-        }); //modificado
-      } //modificado
+        this.tokenMoved.emit({ 
+          tokenId: token.id, 
+          coordX: snapped.x, 
+          coordY: snapped.y, 
+        }); 
+      } 
     };
 
     window.addEventListener('mousemove', onMouseMove);
@@ -82,9 +85,11 @@ export class GameObjects {
     const size = this.cellSize();
     if (size <= 0) return { x, y };
 
-    return { //modificado
-      x: Math.round(x / size) * size, //modificado
-      y: Math.round(y / size) * size, //modificado
-    }; //modificado
+    const ox = this.offsetX();
+    const oy = this.offsetY();
+    return {
+      x: ox + Math.round((x - ox) / size) * size,
+      y: oy + Math.round((y - oy) / size) * size,
+    };
   }
 }

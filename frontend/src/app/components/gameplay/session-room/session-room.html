@@ -6,13 +6,10 @@
       [currentMapId]="currentMapId()"
       [currentUserId]="currentUserId()"
       [currentCharacterSheetId]="currentCharacterSheetId()"
-      [zoom]="currentZoom()"
       [gridCellSize]="currentGridCellSize()"
       [isDm]="isDm()"
       (mapChanged)="onMapChanged($event)"
       (mapSelected)="onMapSelected($event)"
-      (zoomChanged)="onZoomChanged($event)"
-      (gridCellSizeChanged)="onGridCellSizeChanged($event)"
       (tokenMovedSignalR)="onTokenMoved($event)"
       (openCharacterSheet)="openSheetByToken($event)"
     />

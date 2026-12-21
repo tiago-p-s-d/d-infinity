@@ -1,0 +1,175 @@
+<section class="tools-panel" (mousedown)="$event.stopPropagation()" (wheel)="$event.stopPropagation()">
+  <header class="tools-header">
+    <h4>&#128736; DM Tools</h4>
+    <button class="btn-close" (click)="closed.emit()" title="Close">&#10005;</button>
+  </header>
+
+  <nav class="tools-tabs">
+    <button [class.active]="tab() === 'fog'" (click)="tab.set('fog')">Fog of War</button>
+    <button [class.active]="tab() === 'grid'" (click)="tab.set('grid')">Grid</button>
+  </nav>
+
+  <div class="tools-body">
+    @if (tab() === 'fog') {
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          [checked]="board.fogEnabled()"
+          (change)="toggleFog($any($event.target).checked)"
+        />
+        <span>Enable fog of war</span>
+      </label>
+      <p class="hint">
+        Players only see the map and tokens inside the vision of player tokens. Objects that block
+        vision stop that sight.
+      </p>
+
+      <div class="field-row">
+        <label for="vision-radius">Vision radius (cells)</label>
+        <input
+          id="vision-radius"
+          type="number"
+          min="0.5"
+          max="100"
+          step="0.5"
+          [ngModel]="radiusDraft()"
+          (ngModelChange)="radiusDraft.set($event)"
+          (change)="saveRadius()"
+        />
+      </div>
+
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          [checked]="board.previewAsPlayer()"
+          (change)="board.previewAsPlayer.set($any($event.target).checked)"
+        />
+        <span>Preview as a player</span>
+      </label>
+
+      <h5>Vision-blocking objects</h5>
+      <div class="tool-buttons">
+        @for (tool of drawTools; track tool.id) {
+          <button
+            class="tool-btn"
+            [class.active]="board.activeTool() === tool.id"
+            (click)="selectTool(tool.id)"
+            [title]="'Draw ' + tool.label.toLowerCase()"
+          >
+            <span>{{ tool.icon }}</span> {{ tool.label }}
+          </button>
+        }
+      </div>
+
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          [checked]="board.snapToGrid()"
+          (change)="board.snapToGrid.set($any($event.target).checked)"
+        />
+        <span>Snap to grid corners</span>
+      </label>
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          [checked]="board.newObstacleBlocksVision()"
+          (change)="board.newObstacleBlocksVision.set($any($event.target).checked)"
+        />
+        <span>New objects block vision</span>
+      </label>
+
+      @if (board.selectedObstacle(); as selected) {
+        <div class="selected-box">
+          <strong>Selected object</strong>
+          <div class="field-row">
+            <label for="obstacle-kind">Type</label>
+            <select
+              id="obstacle-kind"
+              [ngModel]="selected.kind"
+              (ngModelChange)="changeSelectedKind($event)"
+            >
+              <option value="wall">Wall</option>
+              <option value="door">Door</option>
+              <option value="window">Window</option>
+            </select>
+          </div>
+          <label class="switch-row">
+            <input
+              type="checkbox"
+              [checked]="selected.blocksVision"
+              (change)="toggleSelectedBlocksVision()"
+            />
+            <span>Blocks vision</span>
+          </label>
+          <button class="btn-danger" (click)="deleteSelected()">Delete (Del)</button>
+        </div>
+      } @else {
+        <p class="hint">
+          Click an object on the board to select it. Open doors and windows can simply stop blocking
+          vision.
+        </p>
+      }
+    } @else {
+      <div class="field-row">
+        <label for="grid-size">Cell size (px)</label>
+        <input
+          id="grid-size"
+          type="number"
+          min="10"
+          max="400"
+          [ngModel]="gridSize()"
+          (ngModelChange)="gridSize.set($event)"
+          (change)="saveGrid()"
+        />
+      </div>
+      <input
+        class="range"
+        type="range"
+        min="10"
+        max="300"
+        step="1"
+        [ngModel]="gridSize()"
+        (ngModelChange)="gridSize.set($event)"
+        (change)="saveGrid()"
+      />
+
+      <div class="field-row">
+        <label for="grid-offset-x">Offset X</label>
+        <input
+          id="grid-offset-x"
+          type="number"
+          [ngModel]="gridOffsetX()"
+          (ngModelChange)="gridOffsetX.set($event)"
+          (change)="saveGrid()"
+        />
+      </div>
+      <div class="field-row">
+        <label for="grid-offset-y">Offset Y</label>
+        <input
+          id="grid-offset-y"
+          type="number"
+          [ngModel]="gridOffsetY()"
+          (ngModelChange)="gridOffsetY.set($event)"
+          (change)="saveGrid()"
+        />
+      </div>
+
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          [checked]="board.showGrid()"
+          (change)="board.showGrid.set($any($event.target).checked)"
+        />
+        <span>Show grid (only for me)</span>
+      </label>
+      <p class="hint">
+        Align the lines with the artwork of the map. The calibration is saved on the map and shared
+        with all players.
+      </p>
+    }
+
+    @if (message()) {
+      <p class="error">{{ message() }}</p>
+    }
+  </div>
+</section>

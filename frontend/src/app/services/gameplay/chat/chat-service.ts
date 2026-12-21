@@ -3,7 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import * as signalR from '@microsoft/signalr';
 import { ChatMessage } from '../../../interfaces/chat-message';
+import { MapToken } from '../../../interfaces/map-token.model';
 import { MapTokenService } from '../token/map-token-service';
+import { BoardService } from '../board/board-service';
+import { environment } from '../../../../environments/environment';
 
 export interface MapState {
   campaignId: number;
@@ -17,10 +20,11 @@ export interface MapState {
   providedIn: 'root',
 })
 export class ChatService {
-  private apiUrl = 'http://localhost:5000/api/campaigns';
-  private hubUrl = 'http://localhost:5000/hubs/chat';
+  private apiUrl = `${environment.apiUrl}/campaigns`;
+  private hubUrl = environment.hubUrl;
 
   private mapTokenService = inject(MapTokenService);
+  private board = inject(BoardService);
 
   private hubConnection: signalR.HubConnection | null = null;
   public messages = signal<ChatMessage[]>([]);
@@ -57,7 +61,7 @@ export class ChatService {
     if (this.hubConnection && this.hubConnection.state === signalR.HubConnectionState.Connected) {
       this.hubConnection
         .invoke('MoveToken', campaignId, payload)
-        .catch((err) => console.error('Error invoking MoveToken on SignalR Hub:', err));
+        .catch((err) => console.warn('MoveToken rejected by the hub:', err?.message ?? err));
     }
   }
 
@@ -70,11 +74,9 @@ export class ChatService {
       return;
     }
 
-    const token = localStorage.getItem('token') || '';
-
     this.hubConnection = new signalR.HubConnectionBuilder()
       .withUrl(this.hubUrl, {
-        accessTokenFactory: () => token,
+        accessTokenFactory: () => localStorage.getItem('token') ?? '',
       })
       .withAutomaticReconnect()
       .build();
@@ -93,6 +95,18 @@ export class ChatService {
         this.mapTokenService.updateTokenPositionInMemory(data.tokenId, data.coordX, data.coordY);
       }
     );
+
+    this.hubConnection.on('ReceiveTokenCreated', (token: MapToken) => {
+      this.mapTokenService.addTokenIfMissing(token);
+    });
+
+    // Fog of war, objetos que bloqueiam visão e calibragem do grid: enviados pelo servidor após o DM salvar.
+    this.hubConnection.on('ReceiveFogSettings', (p) => this.board.onFogSettings(p));
+    this.hubConnection.on('ReceiveObstacles', (p) => this.board.onObstacles(p));
+    this.hubConnection.on('ReceiveGridSettings', (p: { cellSize: number; offsetX: number; offsetY: number }) => {
+      this.board.onGrid(p);
+      this.mapState.update((s) => ({ ...s, gridCellSize: p.cellSize }));
+    });
 
     this.hubConnection.onreconnected(() => {
       this.isConnected.set(true);

@@ -11,7 +11,7 @@ $dm-gold: #ffc107;
   pointer-events: none;
 }
 
-.game-objects-layer { //modificado
+.game-objects-layer { 
   position: absolute;
   top: 0;
   left: 0;
@@ -19,7 +19,7 @@ $dm-gold: #ffc107;
   height: 100%;
   pointer-events: none;
 
-  .token-wrapper { //modificado
+  .token-wrapper { 
     position: absolute;
     box-sizing: border-box;
     aspect-ratio: 1 / 1;
@@ -34,7 +34,7 @@ $dm-gold: #ffc107;
     border: 2px solid #ffffff;
     transition: transform 0.1s ease-out, border-color 0.2s ease;
 
-    .token-image { //modificado
+    .token-image { 
       width: 100%;
       height: 100%;
       border-radius: 50%;
@@ -58,7 +58,7 @@ $dm-gold: #ffc107;
       border-color: $dm-gold;
     }
 
-    .token-label { //modificado
+    .token-label { 
       position: absolute;
       bottom: -20px;
       left: 50%;

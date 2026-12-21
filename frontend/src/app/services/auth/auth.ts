@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { tap, BehaviorSubject, Observable } from 'rxjs';
@@ -27,7 +28,7 @@ export interface AuthResponse {
   providedIn: 'root',
 })
 export class Auth {
-  private apiUrl = 'http://localhost:5000/api/auth';
+  private apiUrl = `${environment.apiUrl}/auth`;
 
   private userSubject = new BehaviorSubject<any>(null);
   public user$ = this.userSubject.asObservable();
