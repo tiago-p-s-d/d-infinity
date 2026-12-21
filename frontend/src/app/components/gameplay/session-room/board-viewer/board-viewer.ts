@@ -15,12 +15,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CampaignMap } from '../../../../interfaces/map.model';
 import { MapToken } from '../../../../interfaces/map-token.model';
-import { MapObstacle, ObstacleKind } from '../../../../interfaces/board.model';
+import { MapObstacle, MeasureMode, ObstacleKind } from '../../../../interfaces/board.model';
 import { GameObjects } from './game-objects/game-objects';
 import { BoardTools } from './board-tools/board-tools';
 import { MapTokenService } from '../../../../services/gameplay/token/map-token-service';
 import { MapService } from '../../../../services/gameplay/maps/map-service';
 import { BoardService } from '../../../../services/gameplay/board/board-service';
+import { Measurement, measure } from '../../../../utils/measure';
 import {
   Point,
   pointInPolygon,
@@ -29,7 +30,7 @@ import {
 } from '../../../../utils/visibility';
 
 const MIN_SCALE = 0.1;
-const MAX_SCALE = 4;
+const MAX_SCALE = 10;
 
 @Component({
   selector: 'app-board-viewer',
@@ -92,6 +93,35 @@ export class BoardViewer {
   drawCursor = signal<Point | null>(null);
   toolError = signal<string>('');
 
+  // ---- Régua (todos os usuários; as medidas são locais) ----
+  measureStart = signal<Point | null>(null);
+  measureEnd = signal<Point | null>(null);
+
+  measurement = computed<Measurement | null>(() => {
+    const mode = this.board.measureMode();
+    const a = this.measureStart();
+    const b = this.measureEnd();
+    if (mode === 'off' || !a || !b) return null;
+
+    const grid = this.board.grid();
+    return measure(mode, a, b, {
+      cellPx: this.cellSize(),
+      perCell: grid?.scalePerCell ?? 1.5,
+      unit: grid?.scaleUnit ?? 'm',
+    });
+  });
+
+  measurePolygonPoints = computed(() =>
+    (this.measurement()?.polygon ?? []).map((p) => `${p.x},${p.y}`).join(' ')
+  );
+
+  readonly measureModes: { id: Exclude<MeasureMode, 'off'>; icon: string; label: string }[] = [
+    { id: 'ruler', icon: '📏', label: 'Ruler' },
+    { id: 'circle', icon: '◯', label: 'Circle (radius, diameter, area)' },
+    { id: 'square', icon: '▢', label: 'Rectangle (sides, area, perimeter)' },
+    { id: 'cone', icon: '◣', label: 'Cone (length, area, perimeter)' },
+  ];
+
   // ---- Fog of war ----
   /** O DM vê tudo, exceto quando liga a prévia "ver como jogador". */
   viewingAsPlayer = computed(() => !this.isDm() || this.board.previewAsPlayer());
@@ -147,6 +177,12 @@ export class BoardViewer {
   });
 
   constructor() {
+    // Trocar de figura (ou desligar a régua) apaga a medição anterior.
+    effect(() => {
+      this.board.measureMode();
+      untracked(() => this.clearMeasure());
+    });
+
     // Ao trocar de mapa (ou entrar na sala): carrega tokens e o estado do tabuleiro do mapa ativo.
     effect(() => {
       const mapId = this.currentMapId();
@@ -221,7 +257,8 @@ export class BoardViewer {
   }
 
   onViewportMouseDown(event: MouseEvent): void {
-    const panWithLeft = event.button === 0 && this.board.activeTool() === 'none';
+    const panWithLeft =
+      event.button === 0 && this.board.activeTool() === 'none' && this.board.measureMode() === 'off';
     if (!panWithLeft && event.button !== 1) return;
 
     event.preventDefault();
@@ -253,8 +290,8 @@ export class BoardViewer {
     };
   }
 
-  private snapPoint(p: Point, event: MouseEvent): Point {
-    if (!this.board.snapToGrid() || event.altKey) return { x: Math.round(p.x), y: Math.round(p.y) };
+  private snapPoint(p: Point, event: MouseEvent, enabled = this.board.snapToGrid()): Point {
+    if (!enabled || event.altKey) return { x: Math.round(p.x), y: Math.round(p.y) };
     const cell = this.cellSize();
     const ox = this.gridOffsetX();
     const oy = this.gridOffsetY();
@@ -262,6 +299,44 @@ export class BoardViewer {
       x: ox + Math.round((p.x - ox) / cell) * cell,
       y: oy + Math.round((p.y - oy) / cell) * cell,
     };
+  }
+
+  // ======================= Régua =======================
+
+  toggleMeasure(mode: Exclude<MeasureMode, 'off'>): void {
+    const next = this.board.measureMode() === mode ? 'off' : mode;
+    this.board.measureMode.set(next);
+    if (next !== 'off') {
+      this.board.activeTool.set('none');
+      this.cancelDrawing();
+    }
+  }
+
+  clearMeasure(): void {
+    this.measureStart.set(null);
+    this.measureEnd.set(null);
+  }
+
+  onMeasureMouseDown(event: MouseEvent): void {
+    if (event.button !== 0) return; // botão do meio continua movendo a câmera
+    event.stopPropagation();
+    event.preventDefault();
+
+    const snap = this.board.measureSnap();
+    const start = this.snapPoint(this.toMapPoint(event), event, snap);
+    this.measureStart.set(start);
+    this.measureEnd.set(start);
+
+    const onMove = (e: MouseEvent) => this.measureEnd.set(this.snapPoint(this.toMapPoint(e), e, snap));
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      const a = this.measureStart();
+      const b = this.measureEnd();
+      if (a && b && a.x === b.x && a.y === b.y) this.clearMeasure(); // clique sem arrastar
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
   }
 
   // ======================= Objetos que bloqueiam visão (DM) =======================
@@ -321,14 +396,20 @@ export class BoardViewer {
 
   @HostListener('window:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    if (!this.isDm()) return;
     const target = event.target as HTMLElement | null;
     if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
     if (event.key === 'Escape') {
-      if (this.drawStart()) this.cancelDrawing();
-      else this.board.activeTool.set('none');
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && this.board.selectedObstacleId() != null) {
+      // Esc desfaz o que estiver em andamento e, se já não houver nada, sai da ferramenta.
+      if (this.measureStart()) this.clearMeasure();
+      else if (this.board.measureMode() !== 'off') this.board.measureMode.set('off');
+      else if (this.isDm() && this.drawStart()) this.cancelDrawing();
+      else if (this.isDm()) this.board.activeTool.set('none');
+    } else if (
+      this.isDm() &&
+      (event.key === 'Delete' || event.key === 'Backspace') &&
+      this.board.selectedObstacleId() != null
+    ) {
       event.preventDefault();
       this.board.deleteObstacle(this.campaignId(), this.board.selectedObstacleId()!).subscribe({
         error: (err) => this.toolError.set(err.error?.message ?? 'Could not delete the object.'),

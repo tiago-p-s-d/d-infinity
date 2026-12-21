@@ -154,6 +154,27 @@
         />
       </div>
 
+      <h5>Ruler scale</h5>
+      <div class="field-row">
+        <label for="grid-scale">Each cell equals</label>
+        <span class="inline">
+          <input
+            id="grid-scale"
+            type="number"
+            min="0.01"
+            step="0.5"
+            [ngModel]="gridScale()"
+            (ngModelChange)="gridScale.set($event)"
+            (change)="saveGrid()"
+          />
+          <select [ngModel]="gridUnit()" (ngModelChange)="gridUnit.set($event); saveGrid()">
+            @for (unit of units; track unit) {
+              <option [value]="unit">{{ unit }}</option>
+            }
+          </select>
+        </span>
+      </div>
+
       <label class="switch-row">
         <input
           type="checkbox"
@@ -163,8 +184,8 @@
         <span>Show grid (only for me)</span>
       </label>
       <p class="hint">
-        Align the lines with the artwork of the map. The calibration is saved on the map and shared
-        with all players.
+        Align the lines with the artwork of the map. The calibration and the ruler scale are saved on the
+        map and shared with all players.
       </p>
     }
 

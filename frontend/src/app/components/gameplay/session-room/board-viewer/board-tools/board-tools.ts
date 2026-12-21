@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BoardTool, ObstacleKind } from '../../../../../interfaces/board.model';
+import { BoardTool, ObstacleKind, SCALE_UNITS } from '../../../../../interfaces/board.model';
 import { BoardService } from '../../../../../services/gameplay/board/board-service';
 
 type ToolsTab = 'fog' | 'grid';
@@ -30,6 +30,10 @@ export class BoardTools {
   gridOffsetX = signal(0);
   gridOffsetY = signal(0);
 
+  gridScale = signal(1.5);
+  gridUnit = signal('m');
+  readonly units = SCALE_UNITS;
+
   radiusDraft = signal(6);
 
   readonly drawTools: { id: BoardTool; label: string; icon: string }[] = [
@@ -45,6 +49,8 @@ export class BoardTools {
         this.gridSize.set(grid.cellSize);
         this.gridOffsetX.set(grid.offsetX);
         this.gridOffsetY.set(grid.offsetY);
+        this.gridScale.set(grid.scalePerCell);
+        this.gridUnit.set(grid.scaleUnit);
       }
     });
     effect(() => this.radiusDraft.set(this.board.visionRadius()));
@@ -66,7 +72,9 @@ export class BoardTools {
   }
 
   selectTool(tool: BoardTool): void {
-    this.board.activeTool.set(this.board.activeTool() === tool ? 'none' : tool);
+    const next = this.board.activeTool() === tool ? 'none' : tool;
+    this.board.activeTool.set(next);
+    if (next !== 'none') this.board.measureMode.set('off');
   }
 
   toggleSelectedBlocksVision(): void {
@@ -101,6 +109,8 @@ export class BoardTools {
         cellSize: Math.round(Math.min(400, Math.max(10, Number(this.gridSize()) || 70))),
         offsetX: Math.round(Number(this.gridOffsetX()) || 0),
         offsetY: Math.round(Number(this.gridOffsetY()) || 0),
+        scalePerCell: Math.min(100000, Math.max(0.01, Number(this.gridScale()) || 1.5)),
+        scaleUnit: this.gridUnit(),
       })
       .subscribe({ error: (e) => this.fail(e, 'Could not save the grid.') });
   }

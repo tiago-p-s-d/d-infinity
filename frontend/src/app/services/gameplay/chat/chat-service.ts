@@ -5,6 +5,7 @@ import * as signalR from '@microsoft/signalr';
 import { ChatMessage } from '../../../interfaces/chat-message';
 import { MapToken } from '../../../interfaces/map-token.model';
 import { MapTokenService } from '../token/map-token-service';
+import { GridSettings } from '../../../interfaces/board.model';
 import { BoardService } from '../board/board-service';
 import { environment } from '../../../../environments/environment';
 
@@ -103,7 +104,7 @@ export class ChatService {
     // Fog of war, objetos que bloqueiam visão e calibragem do grid: enviados pelo servidor após o DM salvar.
     this.hubConnection.on('ReceiveFogSettings', (p) => this.board.onFogSettings(p));
     this.hubConnection.on('ReceiveObstacles', (p) => this.board.onObstacles(p));
-    this.hubConnection.on('ReceiveGridSettings', (p: { cellSize: number; offsetX: number; offsetY: number }) => {
+    this.hubConnection.on('ReceiveGridSettings', (p: GridSettings) => {
       this.board.onGrid(p);
       this.mapState.update((s) => ({ ...s, gridCellSize: p.cellSize }));
     });

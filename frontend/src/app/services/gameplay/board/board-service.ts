@@ -6,6 +6,7 @@ import {
   BoardState,
   BoardTool,
   GridSettings,
+  MeasureMode,
   MapObstacle,
   ObstacleKind,
 } from '../../../interfaces/board.model';
@@ -25,7 +26,11 @@ export class BoardService {
   obstacles = signal<MapObstacle[]>([]);
   grid = signal<GridSettings | null>(null);
 
-  // ---- Estado de UI (local, somente DM) ----
+  // ---- Estado de UI (local) ----
+  measureMode = signal<MeasureMode>('off');
+  measureSnap = signal(true);
+
+  // Ferramentas abaixo: somente DM
   activeTool = signal<BoardTool>('none');
   previewAsPlayer = signal(false);
   snapToGrid = signal(true);
@@ -97,7 +102,13 @@ export class BoardService {
     }
   }
 
-  onGrid(payload: { cellSize: number; offsetX: number; offsetY: number }): void {
-    this.grid.set({ cellSize: payload.cellSize, offsetX: payload.offsetX, offsetY: payload.offsetY });
+  onGrid(payload: GridSettings): void {
+    this.grid.set({
+      cellSize: payload.cellSize,
+      offsetX: payload.offsetX,
+      offsetY: payload.offsetY,
+      scalePerCell: payload.scalePerCell,
+      scaleUnit: payload.scaleUnit,
+    });
   }
 }

@@ -2,7 +2,7 @@
   class="board-viewport"
   #viewport
   [class.panning]="isPanning()"
-  [class.drawing]="isDm() && board.activeTool() !== 'none'"
+  [class.drawing]="(isDm() && board.activeTool() !== 'none') || board.measureMode() !== 'off'"
   (wheel)="onWheel($event)"
   (mousedown)="onViewportMouseDown($event)"
   (auxclick)="$event.preventDefault()"
@@ -101,9 +101,81 @@
           [offsetX]="gridOffsetX()"
           [offsetY]="gridOffsetY()"
           [zoom]="scale()"
+          [interactive]="board.measureMode() === 'off'"
           (tokenMoved)="onTokenMoved($event)"
           (tokenClicked)="onTokenClicked($event)"
         />
+
+        <!-- Régua: figuras de medição locais (cada usuário vê as suas) -->
+        @if (board.measureMode() !== 'off') {
+          <svg class="layer measure-layer" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
+            @if (measurement(); as m) {
+              @switch (m.mode) {
+                @case ('ruler') {
+                  <line
+                    class="measure-shape"
+                    [attr.x1]="measureStart()!.x"
+                    [attr.y1]="measureStart()!.y"
+                    [attr.x2]="measureEnd()!.x"
+                    [attr.y2]="measureEnd()!.y"
+                    [attr.stroke-width]="2.5 / scale()"
+                  />
+                  <circle [attr.cx]="measureStart()!.x" [attr.cy]="measureStart()!.y" [attr.r]="4 / scale()" class="measure-dot" />
+                  <circle [attr.cx]="measureEnd()!.x" [attr.cy]="measureEnd()!.y" [attr.r]="4 / scale()" class="measure-dot" />
+                }
+                @case ('circle') {
+                  <circle
+                    class="measure-shape filled"
+                    [attr.cx]="measureStart()!.x"
+                    [attr.cy]="measureStart()!.y"
+                    [attr.r]="m.radiusPx"
+                    [attr.stroke-width]="2.5 / scale()"
+                  />
+                  <line
+                    class="measure-shape"
+                    [attr.x1]="measureStart()!.x"
+                    [attr.y1]="measureStart()!.y"
+                    [attr.x2]="measureEnd()!.x"
+                    [attr.y2]="measureEnd()!.y"
+                    [attr.stroke-width]="1.5 / scale()"
+                    [attr.stroke-dasharray]="6 / scale() + ' ' + 5 / scale()"
+                  />
+                  <circle [attr.cx]="measureStart()!.x" [attr.cy]="measureStart()!.y" [attr.r]="4 / scale()" class="measure-dot" />
+                }
+                @default {
+                  <polygon
+                    class="measure-shape filled"
+                    [attr.points]="measurePolygonPoints()"
+                    [attr.stroke-width]="2.5 / scale()"
+                    stroke-linejoin="round"
+                  />
+                  <circle [attr.cx]="measureStart()!.x" [attr.cy]="measureStart()!.y" [attr.r]="4 / scale()" class="measure-dot" />
+                }
+              }
+
+              <!-- Texto discreto ao lado da figura, com tamanho constante na tela -->
+              <text
+                class="measure-label"
+                [attr.x]="m.anchor.x + 10 / scale()"
+                [attr.y]="m.anchor.y"
+                [attr.font-size]="12 / scale()"
+                [attr.stroke-width]="3 / scale()"
+              >
+                @for (line of m.lines; track $index) {
+                  <tspan [attr.x]="m.anchor.x + 10 / scale()" [attr.dy]="$first ? 0 : '1.3em'">{{ line }}</tspan>
+                }
+              </text>
+            }
+
+            <rect
+              class="measure-capture"
+              [attr.width]="mapWidth()"
+              [attr.height]="mapHeight()"
+              fill="transparent"
+              (mousedown)="onMeasureMouseDown($event)"
+            />
+          </svg>
+        }
 
         <!-- Objetos do DM (muros, portas, janelas). Jogadores nunca os veem: o mapa já mostra a arte. -->
         @if (isDm()) {
@@ -185,7 +257,11 @@
     />
   }
 
-  @if (isDm() && board.activeTool() !== 'none') {
+  @if (board.measureMode() !== 'off') {
+    <div class="tool-hint">
+      Drag on the map to measure &middot; Alt toggles grid snapping &middot; Esc clears
+    </div>
+  } @else if (isDm() && board.activeTool() !== 'none') {
     <div class="tool-hint">
       @if (drawStart()) {
         Click to add the next point &middot; Right-click / Esc to finish
@@ -218,6 +294,20 @@
         </button>
       </div>
     }
+
+    <!-- Régua: disponível para todos -->
+    <div class="dm-toolbar measure-toolbar">
+      @for (mode of measureModes; track mode.id) {
+        <button
+          class="btn-dm icon-only"
+          [class.active]="board.measureMode() === mode.id"
+          (click)="toggleMeasure(mode.id)"
+          [title]="mode.label"
+        >
+          {{ mode.icon }}
+        </button>
+      }
+    </div>
 
     <!-- Câmera local: cada usuário controla o próprio zoom (roda do mouse) -->
     <div class="dm-toolbar">

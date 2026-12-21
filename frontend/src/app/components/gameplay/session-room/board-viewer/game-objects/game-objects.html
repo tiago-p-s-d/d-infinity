@@ -1,22 +1,26 @@
 <div class="game-objects-layer">
   @for (token of tokens(); track token.id) {
+    <!-- font-size = tamanho do token em px: borda, sombra e nome são em "em" e escalam junto com ele -->
     <div
       class="token-wrapper"
-      [style.left.px]="token.coordX"
-      [style.top.px]="token.coordY"
-      [style.width.px]="cellSize() * (token.size || 1)"
-      [style.height.px]="cellSize() * (token.size || 1)"
+      [style.left.px]="left(token)"
+      [style.top.px]="top(token)"
+      [style.width.px]="px(token)"
+      [style.height.px]="px(token)"
+      [style.font-size.px]="px(token)"
       [class.draggable]="canMove(token)"
+      [class.dragging]="draggingId() === token.id"
+      [class.passive]="!interactive()"
       (mousedown)="onMouseDown($event, token)"
-      (dblclick)="onTokenDblClick($event, token)" 
+      (dblclick)="onTokenDblClick($event, token)"
     >
-      <img
-        [src]="token.tokenImage"
-        [alt]="token.name"
-        class="token-image"
-        draggable="false"
-      />
-      <span class="token-label">{{ token.name }}</span>
+      <img [src]="token.tokenImage" [alt]="token.name" class="token-image" draggable="false" />
+
+      @if (isDm()) {
+        <span class="token-label hover-only">{{ token.name }}</span>
+      } @else if (isOwn(token)) {
+        <span class="token-label">Me</span>
+      }
     </div>
   }
 </div>

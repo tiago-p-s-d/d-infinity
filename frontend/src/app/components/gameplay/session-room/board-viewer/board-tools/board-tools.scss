@@ -179,3 +179,16 @@ $primary-blue: #007bff;
     color: #fff;
   }
 }
+
+.inline {
+  display: flex;
+  gap: 0.3rem;
+
+  input {
+    width: 62px;
+  }
+
+  select {
+    width: 56px;
+  }
+}
