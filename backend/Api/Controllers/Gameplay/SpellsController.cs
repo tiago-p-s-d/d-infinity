@@ -11,7 +11,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class SpellController(AppDbContext context) : ControllerBase
+public class SpellController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -126,9 +126,4 @@ public class SpellController(AppDbContext context) : ControllerBase
         return Ok(group);
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

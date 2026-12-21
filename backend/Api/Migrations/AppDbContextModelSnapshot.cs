@@ -44,6 +44,14 @@ namespace Api.Migrations
                         .HasColumnType("int")
                         .HasColumnName("current_map_id");
 
+                    b.Property<bool>("FogEnabled")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("fog_enabled");
+
+                    b.Property<double>("FogVisionRadius")
+                        .HasColumnType("double")
+                        .HasColumnName("fog_vision_radius");
+
                     b.Property<string>("InviteCode")
                         .IsRequired()
                         .HasColumnType("longtext")
@@ -658,6 +666,56 @@ namespace Api.Migrations
                     b.HasIndex("MapGroupId");
 
                     b.ToTable("maps");
+                });
+
+            modelBuilder.Entity("Api.Models.Gameplay.MapObstacle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("BlocksVision")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("blocks_vision");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("int")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("MapId")
+                        .HasColumnType("int")
+                        .HasColumnName("map_id");
+
+                    b.Property<double>("X1")
+                        .HasColumnType("double")
+                        .HasColumnName("x1");
+
+                    b.Property<double>("X2")
+                        .HasColumnType("double")
+                        .HasColumnName("x2");
+
+                    b.Property<double>("Y1")
+                        .HasColumnType("double")
+                        .HasColumnName("y1");
+
+                    b.Property<double>("Y2")
+                        .HasColumnType("double")
+                        .HasColumnName("y2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MapId");
+
+                    b.ToTable("map_obstacles");
                 });
 
             modelBuilder.Entity("Api.Models.Gameplay.MapTokenModel", b =>
@@ -1320,6 +1378,17 @@ namespace Api.Migrations
                     b.Navigation("Creator");
 
                     b.Navigation("MapGroup");
+                });
+
+            modelBuilder.Entity("Api.Models.Gameplay.MapObstacle", b =>
+                {
+                    b.HasOne("Api.Models.Gameplay.MapModel", "Map")
+                        .WithMany()
+                        .HasForeignKey("MapId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Map");
                 });
 
             modelBuilder.Entity("Api.Models.Gameplay.MapTokenModel", b =>

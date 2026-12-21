@@ -94,7 +94,8 @@ builder.Services.AddCors(options => {
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<VerificationService>();
-builder.Services.AddScoped<ChatService>(); // Registrado
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<CampaignAccessService>();
 
 var app = builder.Build();
 

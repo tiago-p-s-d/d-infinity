@@ -11,7 +11,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/character-sheet-model")]
 [Authorize]
-public class CharacterSheetModelController(AppDbContext context) : ControllerBase
+public class CharacterSheetModelController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -107,9 +107,4 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
         return NoContent();
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

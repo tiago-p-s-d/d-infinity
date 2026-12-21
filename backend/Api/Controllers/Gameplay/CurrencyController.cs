@@ -10,7 +10,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class CurrencyController(AppDbContext context) : ControllerBase
+public class CurrencyController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -64,11 +64,6 @@ public class CurrencyController(AppDbContext context) : ControllerBase
         return NoContent();
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 
     private Currency PrepareCurrencyPayload(Currency incoming)
     {

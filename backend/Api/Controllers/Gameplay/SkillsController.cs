@@ -11,7 +11,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize] 
-public class SkillController(AppDbContext context) : ControllerBase
+public class SkillController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -103,9 +103,4 @@ public class SkillController(AppDbContext context) : ControllerBase
     }
 
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

@@ -1,53 +1,75 @@
+using System.ComponentModel.DataAnnotations;
 using Api.Data;
 using Api.Models.Gameplay;
-using Microsoft.AspNetCore.Authorization;
+using Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
 
 namespace Api.Controllers.Gameplay;
 
 public class CreateTokenRequestDto
 {
+    [Range(1, int.MaxValue)]
+    public int CampaignId { get; set; }
+
+    [Required, MaxLength(100)]
     public required string Name { get; set; }
-    public required string TokenImage { get; set; } // Base64
-    public int MapId { get; set; }
+
+    /// <summary>Imagem em Base64 (aceita prefixo data URL).</summary>
+    [Required]
+    public required string TokenImage { get; set; }
+
     public int? CharacterSheetId { get; set; }
     public int? OwnerUserId { get; set; }
     public double CoordX { get; set; } = 50;
     public double CoordY { get; set; } = 50;
+
+    [Range(0.25, 20)]
     public double Size { get; set; } = 1.0;
 }
 
-[ApiController]
 [Route("api/[controller]")]
-[Authorize]
-public class MapTokensController : ControllerBase
+public class MapTokensController(AppDbContext context, CampaignAccessService access) : BaseGameplayController
 {
-    private readonly AppDbContext _context;
+    private const int MaxImageBytes = 2 * 1024 * 1024;
 
-    public MapTokensController(AppDbContext context)
-    {
-        _context = context;
-    }
+    private readonly AppDbContext _context = context;
+    private readonly CampaignAccessService _access = access;
 
+    /// <summary>Tokens do mapa ativo da campanha. Qualquer membro pode consultar.</summary>
     [HttpGet("map/{mapId:int}")]
-    public async Task<IActionResult> GetTokensByMap(int mapId)
+    public async Task<IActionResult> GetTokensByMap(int mapId, [FromQuery] int campaignId)
     {
-        var tokens = await _context.MapTokens
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+        if (!await _access.IsMemberAsync(campaignId, userId.Value)) return Forbid();
+
+        var activeMapId = await _context.Campaigns.AsNoTracking()
+            .Where(c => c.Id == campaignId)
+            .Select(c => c.CurrentMapId)
+            .FirstOrDefaultAsync();
+        if (activeMapId != mapId) return Forbid();
+
+        var dmIds = _context.CampaignMembers
+            .Where(m => m.CampaignId == campaignId && m.IsDm)
+            .Select(m => m.UserId);
+
+        var tokens = await _context.MapTokens.AsNoTracking()
             .Where(t => t.MapId == mapId)
             .Select(t => new
             {
                 t.Id,
                 t.Name,
-                // Converte byte[] para Data URL Base64 para consumo direto no [src] da tag <img>
+                // byte[] -> data URL, consumida direto pelo [src] do <img>
                 TokenImage = "data:image/png;base64," + Convert.ToBase64String(t.TokenImage),
                 t.CoordX,
                 t.CoordY,
                 t.Size,
                 t.MapId,
                 t.CharacterSheetId,
-                t.OwnerUserId
+                t.OwnerUserId,
+                // Tokens de jogadores são as fontes de visão do fog of war; os do DM (monstros/NPCs) não.
+                OwnerIsDm = t.OwnerUserId != null && dmIds.Contains(t.OwnerUserId.Value)
             })
             .ToListAsync();
 
@@ -57,69 +79,84 @@ public class MapTokensController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CreateToken([FromBody] CreateTokenRequestDto dto)
     {
-        try
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var isDm = await _access.GetRoleAsync(dto.CampaignId, userId.Value);
+        if (isDm == null) return Forbid();
+
+        var mapId = await _context.Campaigns.AsNoTracking()
+            .Where(c => c.Id == dto.CampaignId)
+            .Select(c => c.CurrentMapId)
+            .FirstOrDefaultAsync();
+        if (mapId == null) return BadRequest(new { message = "The campaign has no active map." });
+
+        // Jogador só cria o próprio token; o DM pode criar em nome de outro membro.
+        var ownerId = isDm == true ? dto.OwnerUserId ?? userId.Value : userId.Value;
+        if (ownerId != userId && !await _access.IsMemberAsync(dto.CampaignId, ownerId))
+            return BadRequest(new { message = "Owner is not a member of this campaign." });
+
+        if (isDm == false &&
+            await _context.MapTokens.AnyAsync(t => t.MapId == mapId && t.OwnerUserId == ownerId))
+            return Conflict(new { message = "You already have a token on this map." });
+
+        int? sheetId = null;
+        if (dto.CharacterSheetId is > 0)
         {
-            var userIdClaim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (!int.TryParse(userIdClaim, out var authUserId))
-            {
-                return Unauthorized(new { message = "Invalid or missing user authentication token." });
-            }
-
-            var resolvedOwnerId = dto.OwnerUserId ?? authUserId;
-
-            // Se for jogador, tenta resolver a ficha caso tenha vindo nula
-            int? resolvedSheetId = dto.CharacterSheetId;
-            if (resolvedSheetId == null || resolvedSheetId <= 0)
-            {
-                var sheet = await _context.CharacterSheets
-                    .FirstOrDefaultAsync(s => s.PlayerId == resolvedOwnerId);
-                resolvedSheetId = sheet?.Id;
-            }
-
-            if (resolvedSheetId == null)
-            {
+            sheetId = await _context.CharacterSheets.AsNoTracking()
+                .Where(s => s.Id == dto.CharacterSheetId && s.CampaignId == dto.CampaignId)
+                .Select(s => (int?)s.Id)
+                .FirstOrDefaultAsync();
+            if (sheetId == null) return BadRequest(new { message = "Character sheet does not belong to this campaign." });
+        }
+        else if (isDm == false)
+        {
+            sheetId = await _context.CharacterSheets.AsNoTracking()
+                .Where(s => s.PlayerId == ownerId && s.CampaignId == dto.CampaignId)
+                .Select(s => (int?)s.Id)
+                .FirstOrDefaultAsync();
+            if (sheetId == null)
                 return BadRequest(new { message = "Character Sheet not found for this user. A sheet is required to bind the token." });
-            }
-
-            // Sanitiza e converte a string Base64 em byte[] Blob
-            var base64Data = dto.TokenImage;
-            if (base64Data.Contains(","))
-            {
-                base64Data = base64Data.Substring(base64Data.IndexOf(",") + 1);
-            }
-            byte[] imageBytes = Convert.FromBase64String(base64Data);
-
-            var token = new MapTokenModel
-            {
-                Name = dto.Name,
-                TokenImage = imageBytes,
-                MapId = dto.MapId,
-                CharacterSheetId = resolvedSheetId,
-                OwnerUserId = resolvedOwnerId,
-                CoordX = dto.CoordX,
-                CoordY = dto.CoordY,
-                Size = dto.Size
-            };
-
-            _context.MapTokens.Add(token);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(nameof(GetTokensByMap), new { mapId = token.MapId }, new
-            {
-                token.Id,
-                token.Name,
-                TokenImage = "data:image/png;base64," + Convert.ToBase64String(token.TokenImage),
-                token.CoordX,
-                token.CoordY,
-                token.Size,
-                token.MapId,
-                token.CharacterSheetId,
-                token.OwnerUserId
-            });
         }
-        catch (Exception ex)
+        // Tokens do DM (monstros, NPCs) não precisam de ficha.
+
+        var base64 = dto.TokenImage;
+        var comma = base64.IndexOf(',');
+        if (comma >= 0) base64 = base64[(comma + 1)..];
+
+        byte[] imageBytes;
+        try { imageBytes = Convert.FromBase64String(base64); }
+        catch (FormatException) { return BadRequest(new { message = "Token image is not valid Base64." }); }
+        if (imageBytes.Length is 0 or > MaxImageBytes)
+            return BadRequest(new { message = $"Token image must be between 1 byte and {MaxImageBytes / 1024 / 1024} MB." });
+
+        var token = new MapTokenModel
         {
-            return StatusCode(500, new { message = "An error occurred while creating the token.", error = ex.Message });
-        }
+            Name = dto.Name.Trim(),
+            TokenImage = imageBytes,
+            MapId = mapId.Value,
+            CharacterSheetId = sheetId,
+            OwnerUserId = ownerId,
+            CoordX = dto.CoordX,
+            CoordY = dto.CoordY,
+            Size = dto.Size
+        };
+
+        _context.MapTokens.Add(token);
+        await _context.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetTokensByMap), new { mapId = token.MapId, campaignId = dto.CampaignId }, new
+        {
+            token.Id,
+            token.Name,
+            TokenImage = "data:image/png;base64," + Convert.ToBase64String(token.TokenImage),
+            token.CoordX,
+            token.CoordY,
+            token.Size,
+            token.MapId,
+            token.CharacterSheetId,
+            token.OwnerUserId,
+            OwnerIsDm = isDm == true && ownerId == userId
+        });
     }
 }

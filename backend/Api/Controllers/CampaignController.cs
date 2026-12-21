@@ -20,14 +20,13 @@ public class CampaignCreateDto
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class CampaignController : ControllerBase
+public class CampaignController : BaseGameplayController
 {
     private readonly AppDbContext _context;
 
     public CampaignController(AppDbContext context)
     {
         _context = context;
-        Console.WriteLine("DEBUG: CampaignController initialized");
     }
 
     [HttpGet("my-joined-campaigns")]
@@ -245,12 +244,16 @@ public class CampaignController : ControllerBase
             membership.Campaign.CampaignName,
             membership.Campaign.About,
             membership.IsDm,
+            FogEnabled = membership.Campaign.FogEnabled,
+            FogVisionRadius = membership.Campaign.FogVisionRadius,
             CurrentMap = campaign?.CurrentMap != null ? new
             {
                 campaign.CurrentMap.Id,
                 campaign.CurrentMap.Name,
                 campaign.CurrentMap.MapImage,
-                campaign.CurrentMap.GridCellSize
+                campaign.CurrentMap.GridCellSize,
+                campaign.CurrentMap.GridOffsetX,
+                campaign.CurrentMap.GridOffsetY
             } : null,
             System = new
             {
@@ -263,12 +266,10 @@ public class CampaignController : ControllerBase
     [HttpPut("{campaignId:int}/set-active-map/{mapId:int}")]
     public async Task<IActionResult> SetActiveMap(int campaignId, int mapId)
     {
-        Console.WriteLine($"DEBUG: SetActiveMap called for Campaign {campaignId} and Map {mapId}");
 
         var userId = GetUserId();
         if (userId == null)
         {
-            Console.WriteLine("DEBUG: SetActiveMap - Unauthorized");
             return Unauthorized();
         }
 
@@ -277,59 +278,25 @@ public class CampaignController : ControllerBase
 
         if (!isDm)
         {
-            Console.WriteLine("DEBUG: SetActiveMap - User is not DM");
             return Forbid();
         }
 
         var campaign = await _context.Campaigns.FindAsync(campaignId);
         if (campaign == null)
         {
-            Console.WriteLine($"DEBUG: SetActiveMap - Campaign {campaignId} not found in database");
             return NotFound(new { message = $"Campaign {campaignId} not found." });
+        }
+
+        if (!await _context.Maps.AnyAsync(m => m.Id == mapId))
+        {
+            return NotFound(new { message = $"Map {mapId} not found." });
         }
 
         // Atualiza a coluna no banco
         campaign.CurrentMapId = mapId;
         await _context.SaveChangesAsync();
 
-        Console.WriteLine($"DEBUG: SetActiveMap - Successfully saved Map {mapId} to Campaign {campaignId}");
         return Ok(new { message = "Active map updated successfully.", campaignId, mapId });
     }
-    [HttpPost("{id:int}/end-session")]
-    public async Task<IActionResult> EndSession(int id, [FromBody] EndSessionRequestDto request)
-    {
-        var userId = GetUserId();
-        if (userId == null) return Unauthorized();
 
-        var isDm = await _context.CampaignMembers
-            .AnyAsync(m => m.CampaignId == id && m.UserId == userId && m.IsDm);
-
-        if (!isDm) return Forbid();
-
-        var tokenIds = request.Tokens.Select(t => t.TokenId).ToList();
-        var tokensFromDb = await _context.MapTokens
-            .Where(t => t.MapId == request.MapId && tokenIds.Contains(t.Id))
-            .ToListAsync();
-
-        var positionsMap = request.Tokens.ToDictionary(t => t.TokenId);
-
-        foreach (var token in tokensFromDb)
-        {
-            if (positionsMap.TryGetValue(token.Id, out var newPos))
-            {
-                token.CoordX = newPos.CoordX;
-                token.CoordY = newPos.CoordY;
-            }
-        }
-
-        await _context.SaveChangesAsync();
-
-        return Ok(new { message = "Session ended and token positions saved successfully." });
-    }
-
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

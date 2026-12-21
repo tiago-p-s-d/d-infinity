@@ -17,7 +17,7 @@ public class CharacterSheetUpdateDto
 [ApiController]
 [Route("api/character-sheet")]
 [Authorize]
-public class CharacterSheetsController(AppDbContext context) : ControllerBase
+public class CharacterSheetsController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
     [HttpGet]
@@ -136,9 +136,4 @@ public class CharacterSheetsController(AppDbContext context) : ControllerBase
         return Ok(sheet);
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }
