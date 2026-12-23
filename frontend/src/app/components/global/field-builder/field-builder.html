@@ -73,10 +73,16 @@
           }
         </div>
 
-        <!-- Remove Button -->
-        <button type="button" class="btn-remove" (click)="removeField($index)" title="Remove field">
-          &times;
-        </button>
+        <!-- Action Buttons (Reorder & Remove) -->
+        <div class="field-row-actions">
+          @if (enableLayoutBuilder) {
+            <button type="button" class="btn-move" [disabled]="$index === 0" (click)="moveField($index, -1)" title="Move up">&#9650;</button>
+            <button type="button" class="btn-move" [disabled]="$index === fields.length - 1" (click)="moveField($index, 1)" title="Move down">&#9660;</button>
+          }
+          <button type="button" class="btn-remove" (click)="removeField($index)" title="Remove field">
+            &times;
+          </button>
+        </div>
 
         <!-- Secondary Row Options (Compendium, List toggle, Token bar) -->
         <div class="row-options-container">
@@ -94,6 +100,8 @@
             <div class="inline-select-group">
               <label>Compendium:</label>
               <select [(ngModel)]="field.dataSource" (ngModelChange)="emitChanges()">
+                <option value="classes">Class Compendium (Class ID)</option>
+                <option value="races">Race / Ancestry Compendium (Race ID)</option>
                 <option value="spells">Spell Compendium (Spell IDs)</option>
                 <option value="inventory_items">Items & Equipment (Item IDs)</option>
                 <option value="skills">Skills & Maneuvers (Skill IDs)</option>
@@ -111,6 +119,53 @@
                 (ngModelChange)="emitChanges()">
               <span>Display as floating bar over board token</span>
             </label>
+          }
+
+          <!-- Layout Controls (When enableLayoutBuilder) -->
+          @if (enableLayoutBuilder && field.layout) {
+            <div class="inline-select-group layout-controls">
+              <label>Width:</label>
+              <select [(ngModel)]="field.layout.colSpan" (ngModelChange)="emitChanges()">
+                <option [ngValue]="2">Tiny (2/12)</option>
+                <option [ngValue]="3">Quarter (3/12)</option>
+                <option [ngValue]="4">Third (4/12)</option>
+                <option [ngValue]="6">Half (6/12)</option>
+                <option [ngValue]="8">Wide (8/12)</option>
+                <option [ngValue]="12">Full (12/12)</option>
+              </select>
+
+              <label>Height:</label>
+              <select [(ngModel)]="field.layout.rowSpan" (ngModelChange)="emitChanges()">
+                <option [ngValue]="1">1 row</option>
+                <option [ngValue]="2">2 rows</option>
+                <option [ngValue]="3">3 rows</option>
+              </select>
+
+              <label>Page:</label>
+              <input
+                type="text"
+                class="section-input"
+                [(ngModel)]="field.layout.page"
+                (ngModelChange)="emitChanges()"
+                placeholder="Ex: Page 1">
+
+              <label>Section:</label>
+              <input
+                type="text"
+                class="section-input"
+                [(ngModel)]="field.layout.section"
+                (ngModelChange)="emitChanges()"
+                placeholder="Ex: Combat, Stats">
+
+              <label>Style:</label>
+              <select [(ngModel)]="field.layout.variant" (ngModelChange)="emitChanges()">
+                <option value="default">Standard</option>
+                <option value="ability_box">Ability Box (+Mod)</option>
+                <option value="shield">Shield (AC)</option>
+                <option value="stat_badge">Stat Badge</option>
+                <option value="header_field">Header Field</option>
+              </select>
+            </div>
           }
         </div>
       </div>

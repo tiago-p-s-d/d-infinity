@@ -16,11 +16,28 @@
         </div>
 
         <div class="full-field" style="margin-top: 1.5rem;">
-          <app-field-builder title="Sheet Attributes"
-            subtitle="Define base statistics, trackers, or spell compendium links." addFieldButtonText="Add Attribute"
+          <app-field-builder title="Sheet Attributes & Layout"
+            subtitle="Define attributes, grid width/height, sections, and order on the character sheet."
+            addFieldButtonText="Add Attribute"
+            [enableLayoutBuilder]="true"
             [initialFields]="currentFields" (onSchemaChange)="updateSchema($event)">
           </app-field-builder>
         </div>
+
+        @if (currentFields.length > 0) {
+        <div class="full-field" style="margin-top: 1.5rem;">
+          <label style="margin-bottom: 0.6rem; display: block;">Interactive Sheet Layout Editor (Drag cards to reorder &bull; Drag edges to resize)</label>
+          <app-character-sheet-renderer
+            [modelName]="sheetForm.get('name')?.value || 'Custom Sheet'"
+            [characterName]="'Preview Character'"
+            [definitions]="currentFields"
+            [values]="previewValues"
+            [readonly]="true"
+            [editLayoutMode]="true"
+            (definitionsChange)="onVisualLayoutChange($event)"
+          />
+        </div>
+        }
 
         <div class="form-actions">
           @if (isEditing) {
@@ -39,8 +56,12 @@
         <div class="card-header-flex">
           <h3>{{ sheet.name }}</h3>
           <div class="card-actions">
+            @if (!sheet.isGlobal) {
             <app-edit-button (onClick)="onEdit(sheet)"></app-edit-button>
             <app-delete-button (onClick)="onDelete(sheet)"></app-delete-button>
+            } @else {
+            <span class="badge">Global (Read-only)</span>
+            }
           </div>
         </div>
 

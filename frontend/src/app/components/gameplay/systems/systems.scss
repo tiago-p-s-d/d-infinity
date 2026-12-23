@@ -85,7 +85,89 @@
         box-shadow: 0 8px 20px rgba(0,0,0,0.4);
       }
 
-      h3 { margin: 0 0 1rem 0; color: #fff; font-size: 1.4rem; }
+      h3 { margin: 0; color: #fff; font-size: 1.4rem; }
+
+      .card-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+
+      .global-badge {
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.25rem 0.6rem;
+        border-radius: 999px;
+        background: rgba(0, 123, 255, 0.16);
+        color: #66b2ff;
+        border: 1px solid rgba(0, 123, 255, 0.4);
+        white-space: nowrap;
+      }
+
+      .card-footer {
+        display: flex;
+        gap: 0.75rem;
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid #2a2a2a;
+      }
+
+      .btn-inspect {
+        background: #2b303b;
+        color: #e2e8f0;
+        border: 1px solid #404756;
+        padding: 0.5rem 0.9rem;
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s;
+
+        &:hover {
+          background: #3a4150;
+          border-color: #66b2ff;
+        }
+      }
+
+      .btn-clone {
+        background: rgba(0, 123, 255, 0.15);
+        color: #66b2ff;
+        border: 1px solid rgba(0, 123, 255, 0.45);
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s;
+
+        &:hover:not(:disabled) {
+          background: #007bff;
+          color: #fff;
+        }
+
+        &:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+      }
+
+      .btn-delete-system {
+        background: transparent;
+        color: #ff6b6b;
+        border: 1px solid rgba(255, 107, 107, 0.4);
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.2s;
+
+        &:hover {
+          background: rgba(255, 107, 107, 0.15);
+        }
+      }
       
       .stats-mini { 
         font-size: 0.85rem; 
@@ -117,8 +199,98 @@
 }
 
 .btn-save {
-  @extend .btn-primary; 
-  width: 200px;
+  @extend .btn-primary;
+}
+
+.inspect-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(3px);
+}
+
+.inspect-modal {
+  background: #181a20;
+  color: #f1f5f9;
+  border: 1px solid #333846;
+  border-radius: 12px;
+  width: 94%;
+  max-width: 1120px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+.inspect-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #2b2f3a;
+
+  h2 { margin: 0 0 0.25rem 0; font-size: 1.35rem; }
+
+  .btn-close-modal {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.3rem;
+    cursor: pointer;
+    &:hover { color: #fff; }
+  }
+}
+
+.inspect-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.75rem 1.5rem;
+  background: #12141a;
+  border-bottom: 1px solid #2b2f3a;
+
+  button {
+    background: #1f232c;
+    color: #cbd5e1;
+    border: 1px solid #333846;
+    padding: 0.4rem 0.85rem;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.82rem;
+    cursor: pointer;
+
+    &.active {
+      background: #007bff;
+      color: #fff;
+      border-color: #007bff;
+    }
+  }
+}
+
+.inspect-body {
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
+}
+
+.inspect-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.85rem;
+
+  .inspect-item {
+    background: #12141a;
+    border: 1px solid #2b2f3a;
+    border-radius: 8px;
+    padding: 0.85rem;
+
+    strong { display: block; color: #fff; margin-bottom: 0.35rem; }
+    p, span { margin: 0; font-size: 0.85rem; color: #94a3b8; }
+  }
 }
 
 .grid-form {

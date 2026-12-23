@@ -3,19 +3,20 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
-import { Subscription, switchMap, of } from 'rxjs'; 
+import { Subscription, switchMap, of, forkJoin, catchError } from 'rxjs'; 
 import { BoardViewer } from './board-viewer/board-viewer';
 import { Chat } from './chat/chat';
 import { ChatService } from '../../../services/gameplay/chat/chat-service';
 import { Auth } from '../../../services/auth/auth';
 import { SheetService } from '../../../services/gameplay/character-sheet/sheet-service';
+import { CharacterSheetRenderer, SheetCompendium } from '../../global/character-sheet-renderer/character-sheet-renderer';
 import { CampaignMap } from '../../../interfaces/map.model';
 import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-session-room',
   standalone: true,
-  imports: [CommonModule, FormsModule, BoardViewer, Chat],
+  imports: [CommonModule, FormsModule, BoardViewer, Chat, CharacterSheetRenderer],
   templateUrl: './session-room.html',
   styleUrl: './session-room.scss',
 })
@@ -37,8 +38,9 @@ export class SessionRoom implements OnInit, OnDestroy {
 
   showSheetModal = signal<boolean>(false);
   activeSheet = signal<any | null>(null);
-  parsedDefinitions = signal<{ name: string; type: string }[]>([]);
+  parsedDefinitions = signal<any[]>([]);
   parsedValues = signal<Record<string, any>>({});
+  sheetCompendium = signal<SheetCompendium>({ classes: [], races: [], spells: [], skills: [], items: [] });
   savingSheet = signal<boolean>(false);
 
   private userSub?: Subscription;
@@ -155,7 +157,7 @@ export class SessionRoom implements OnInit, OnDestroy {
           }
           this.parsedValues.set(vals);
 
-          let defs: { name: string; type: string }[] = [];
+          let defs: any[] = [];
           if (model?.definitions) { 
             if (typeof model.definitions === 'string') { 
               try { defs = JSON.parse(model.definitions); } catch { defs = []; } 
@@ -166,16 +168,37 @@ export class SessionRoom implements OnInit, OnDestroy {
 
           if (defs.length === 0 && Object.keys(vals).length > 0) { 
             defs = Object.keys(vals).map((key) => ({ 
+              key,
+              label: key,
               name: key, 
               type: typeof vals[key] === 'number' || !isNaN(Number(vals[key])) ? 'number' : 'string', 
             })); 
           } 
 
           this.parsedDefinitions.set(defs);
+          this.loadSheetCompendium();
           this.showSheetModal.set(true);
         },
         error: (err) => console.error('Erro ao carregar a ficha ou o modelo:', err) 
       });
+  }
+
+  loadSheetCompendium(): void {
+    forkJoin({
+      classes: this.http.get<any[]>(`${environment.apiUrl}/class`).pipe(catchError(() => of([]))),
+      races: this.http.get<any[]>(`${environment.apiUrl}/races`).pipe(catchError(() => of([]))),
+      spells: this.http.get<any[]>(`${environment.apiUrl}/spell`).pipe(catchError(() => of([]))),
+      skills: this.http.get<any[]>(`${environment.apiUrl}/skill`).pipe(catchError(() => of([]))),
+      items: this.http.get<any[]>(`${environment.apiUrl}/item`).pipe(catchError(() => of([]))),
+    }).subscribe((res) => {
+      this.sheetCompendium.set({
+        classes: res.classes || [],
+        races: res.races || [],
+        spells: res.spells || [],
+        skills: res.skills || [],
+        items: res.items || [],
+      });
+    });
   }
 
   // Guarda as alterações da ficha no backend

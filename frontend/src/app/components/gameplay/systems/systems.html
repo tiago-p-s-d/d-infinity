@@ -123,9 +123,14 @@
       } @else {
       <div class="systems-grid">
         @for (s of systems(); track s.id) {
-        <div class="system-card">
+        <div class="system-card" [class.global-card]="s.isGlobal">
           <div class="card-body">
-            <h3>{{ s.name }}</h3>
+            <div class="card-title-row">
+              <h3>{{ s.name }}</h3>
+              @if (s.isGlobal) {
+              <span class="global-badge" title="Global system (read-only). Clone it to customize.">Global · Read-only</span>
+              }
+            </div>
 
             <div class="packs-summary">
               <span class="pack-badge">
@@ -144,6 +149,27 @@
           </div>
 
           <div class="card-footer">
+            <button
+              type="button"
+              class="btn-inspect"
+              (click)="onInspect(s)">
+              View System
+            </button>
+            <button
+              type="button"
+              class="btn-clone"
+              [disabled]="cloningId() === s.id"
+              (click)="onClone(s)">
+              {{ cloningId() === s.id ? 'Cloning...' : 'Clone System' }}
+            </button>
+            @if (!s.isGlobal) {
+            <button
+              type="button"
+              class="btn-delete-system"
+              (click)="onDelete(s)">
+              Delete
+            </button>
+            }
           </div>
         </div>
         }
@@ -151,4 +177,88 @@
       }
     </section>
   </main>
+
+  <!-- System Inspection Modal -->
+  @if (inspectedSystem(); as details) {
+  <div class="inspect-overlay" (click)="closeInspect()">
+    <div class="inspect-modal" (click)="$event.stopPropagation()">
+      <header class="inspect-header">
+        <div>
+          <h2>{{ details.system?.name }}</h2>
+          @if (details.system?.isGlobal) {
+          <span class="global-badge">Global System · Read-only</span>
+          }
+        </div>
+        <button type="button" class="btn-close-modal" (click)="closeInspect()">&#10005;</button>
+      </header>
+
+      <nav class="inspect-tabs">
+        <button type="button" [class.active]="inspectTab() === 'sheet'" (click)="inspectTab.set('sheet')">Character Sheet</button>
+        <button type="button" [class.active]="inspectTab() === 'classes'" (click)="inspectTab.set('classes')">Classes ({{ details.classes?.length || 0 }})</button>
+        <button type="button" [class.active]="inspectTab() === 'races'" (click)="inspectTab.set('races')">Races ({{ details.races?.length || 0 }})</button>
+        <button type="button" [class.active]="inspectTab() === 'items'" (click)="inspectTab.set('items')">Items ({{ details.items?.length || 0 }})</button>
+        <button type="button" [class.active]="inspectTab() === 'spells'" (click)="inspectTab.set('spells')">Spells ({{ details.spells?.length || 0 }})</button>
+        <button type="button" [class.active]="inspectTab() === 'skills'" (click)="inspectTab.set('skills')">Skills ({{ details.skills?.length || 0 }})</button>
+        <button type="button" [class.active]="inspectTab() === 'currency'" (click)="inspectTab.set('currency')">Currency</button>
+      </nav>
+
+      <div class="inspect-body">
+        @if (inspectTab() === 'sheet') {
+        <app-character-sheet-renderer
+          [modelName]="details.system?.name || details.characterSheetModel?.name || ''"
+          [isGlobal]="!!details.system?.isGlobal"
+          [characterName]="'Sample Character'"
+          [definitions]="parseSheetDefinitions(details.characterSheetModel?.definitions)"
+          [values]="getDefaultSheetValues(details.characterSheetModel?.definitions)"
+          [compendium]="{
+            classes: details.classes || [],
+            races: details.races || [],
+            spells: details.spells || [],
+            skills: details.skills || [],
+            items: details.items || []
+          }"
+          [readonly]="true"
+        />
+        } @else if (inspectTab() === 'classes') {
+        <div class="inspect-list">
+          @for (c of details.classes; track c.id) {
+          <div class="inspect-item"><strong>{{ c.name }}</strong><p>{{ c.about }}</p></div>
+          }
+        </div>
+        } @else if (inspectTab() === 'races') {
+        <div class="inspect-list">
+          @for (r of details.races; track r.id) {
+          <div class="inspect-item"><strong>{{ r.name }}</strong><p>{{ r.about }}</p></div>
+          }
+        </div>
+        } @else if (inspectTab() === 'items') {
+        <div class="inspect-list">
+          @for (i of details.items; track i.id) {
+          <div class="inspect-item"><strong>{{ i.name }}</strong><p>{{ i.description }}</p></div>
+          }
+        </div>
+        } @else if (inspectTab() === 'spells') {
+        <div class="inspect-list">
+          @for (sp of details.spells; track sp.id) {
+          <div class="inspect-item"><strong>{{ sp.name }}</strong><p>{{ sp.about }}</p></div>
+          }
+        </div>
+        } @else if (inspectTab() === 'skills') {
+        <div class="inspect-list">
+          @for (sk of details.skills; track sk.id) {
+          <div class="inspect-item"><strong>{{ sk.name }}</strong><p>{{ sk.about }}</p></div>
+          }
+        </div>
+        } @else if (inspectTab() === 'currency') {
+        <div class="inspect-list">
+          <h4>{{ details.currency?.name }}</h4>
+          @for (v of details.currency?.values; track v.id) {
+          <div class="inspect-item"><strong>{{ v.name }}</strong><span>Conversion Rate: {{ v.conversionRate }}x</span></div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+  }
 </div>

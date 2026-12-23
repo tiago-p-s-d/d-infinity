@@ -5,6 +5,7 @@ import { SheetService } from '../../../services/gameplay/character-sheet/sheet-s
 import { EditButton } from '../../layout/edit-button/edit-button';
 import { DeleteButton } from '../../layout/delete-button/delete-button';
 import { FieldBuilder } from '../../global/field-builder/field-builder';
+import { CharacterSheetRenderer } from '../../global/character-sheet-renderer/character-sheet-renderer';
 import { Header } from '../../layout/header/header';
 import { FieldDefinition } from '../../../interfaces/field-schema.model';
 
@@ -17,7 +18,8 @@ import { FieldDefinition } from '../../../interfaces/field-schema.model';
     ReactiveFormsModule,
     DeleteButton,
     EditButton,
-    FieldBuilder
+    FieldBuilder,
+    CharacterSheetRenderer
   ],
   templateUrl: './character-sheet.html',
   styleUrl: './character-sheet.scss',
@@ -45,6 +47,18 @@ export class CharacterSheet implements OnInit {
 
   updateSchema(fields: FieldDefinition[]): void {
     this.currentFields = fields;
+  }
+
+  onVisualLayoutChange(fields: FieldDefinition[]): void {
+    this.currentFields = [...fields];
+  }
+
+  get previewValues(): Record<string, any> {
+    const vals: Record<string, any> = {};
+    for (const f of this.currentFields) {
+      if (f.key) vals[f.key] = f.value ?? '';
+    }
+    return vals;
   }
 
   onSubmit(): void {

@@ -133,6 +133,7 @@ $danger: #dc3545;
     .inline-select-group {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.5rem;
 
       label {
@@ -142,22 +143,48 @@ $danger: #dc3545;
         text-transform: uppercase;
       }
 
-      select {
+      select, .section-input {
         background: $dark-bg;
         border: 1px solid rgba($accent-purple, 0.7);
         color: $text-main;
         padding: 5px 8px;
         border-radius: 4px;
-        font-size: 0.85rem;
-        outline: none;
+        font-size: 0.82rem;
+      }
 
-        &:focus {
-          border-color: $accent-purple;
+      .section-input {
+        width: 120px;
+      }
+    }
+  }
+
+  .field-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+
+    .btn-move {
+      background: $dark-bg;
+      border: 1px solid $border-color;
+      color: $text-muted;
+      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      font-size: 0.7rem;
+
+      &:hover:not(:disabled) {
+        color: $text-main;
+        border-color: $primary-blue;
+      }
+
+        &:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
         }
       }
     }
   }
-}
 
 .btn-remove {
   background: transparent;

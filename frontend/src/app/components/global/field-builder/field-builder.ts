@@ -15,6 +15,7 @@ export class FieldBuilder implements OnChanges {
   @Input() title: string = '';
   @Input() subtitle: string = '';
   @Input() addFieldButtonText: string = 'Add Field';
+  @Input() enableLayoutBuilder: boolean = false;
 
   @Output() onSchemaChange = new EventEmitter<FieldDefinition[]>();
 
@@ -39,7 +40,8 @@ export class FieldBuilder implements OnChanges {
       type: 'string',
       value: '',
       isArray: false,
-      isTokenBar: false
+      isTokenBar: false,
+      layout: { colSpan: 4, rowSpan: 1, section: 'General', page: 'Main', variant: 'default' }
     });
 
     this.emitChanges();
@@ -50,13 +52,23 @@ export class FieldBuilder implements OnChanges {
     this.emitChanges();
   }
 
+  moveField(index: number, direction: -1 | 1): void {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= this.fields.length) return;
+    const copy = [...this.fields];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(targetIndex, 0, moved);
+    this.fields = copy;
+    this.emitChanges();
+  }
+
   onTypeChange(field: FieldDefinition): void {
     if (field.type === 'entity_reference') {
       if (!field.dataSource) {
-        field.dataSource = 'spells';
+        field.dataSource = 'classes';
       }
-      // Compendiums are commonly stored as arrays of IDs
-      field.isArray = true;
+      // Classes and races are typically single-select; spells/items/skills are lists
+      field.isArray = field.dataSource !== 'classes' && field.dataSource !== 'races';
     }
     if (field.type === 'resource_tracker') {
       field.isTokenBar = true;
@@ -99,7 +111,15 @@ export class FieldBuilder implements OnChanges {
       value: raw.value ?? raw.defaultValue ?? (raw.isArray ? [] : ''),
       isArray: raw.isArray ?? isCompendium,
       dataSource: raw.dataSource || (isCompendium ? 'spells' : undefined),
-      isTokenBar: raw.isTokenBar ?? false
+      isTokenBar: raw.isTokenBar ?? false,
+      layout: {
+        colSpan: raw.layout?.colSpan ?? (raw.type === 'textarea' || raw.type === 'entity_reference' ? 12 : 4),
+        rowSpan: raw.layout?.rowSpan ?? (raw.type === 'textarea' ? 2 : 1),
+        section: raw.layout?.section ?? 'General',
+        page: raw.layout?.page ?? 'Main',
+        variant: raw.layout?.variant ?? 'default',
+        theme: raw.layout?.theme
+      }
     };
   }
 

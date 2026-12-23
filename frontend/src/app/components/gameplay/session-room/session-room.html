@@ -30,33 +30,15 @@
       </header> 
 
       <div class="sheet-modal-body"> 
-        <div class="fields-grid"> 
-          @for (field of parsedDefinitions(); track field.name) { 
-            <div class="field-group"> 
-              <label [for]="field.name">{{ field.name | uppercase }}</label> 
-
-              @if (field.type === 'number') { 
-                <input 
-                  [id]="field.name" 
-                  type="number" 
-                  [(ngModel)]="parsedValues()[field.name]" 
-                /> 
-              } @else if (field.type === 'boolean') { 
-                <input 
-                  [id]="field.name" 
-                  type="checkbox" 
-                  [(ngModel)]="parsedValues()[field.name]" 
-                /> 
-              } @else { 
-                <input 
-                  [id]="field.name" 
-                  type="text" 
-                  [(ngModel)]="parsedValues()[field.name]" 
-                /> 
-              } 
-            </div> 
-          } 
-        </div> 
+        <app-character-sheet-renderer
+          [modelName]="activeSheet().model?.name || ''"
+          [isGlobal]="!!activeSheet().model?.isGlobal"
+          [characterName]="activeSheet().characterName || ''"
+          [definitions]="parsedDefinitions()"
+          [values]="parsedValues()"
+          [compendium]="sheetCompendium()"
+          (valuesChange)="parsedValues.set($event)"
+        />
       </div> 
 
       <footer class="sheet-modal-footer"> 
