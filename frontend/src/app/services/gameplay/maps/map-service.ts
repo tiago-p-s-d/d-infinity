@@ -13,8 +13,11 @@ export class MapService {
   constructor(private http: HttpClient) {}
 
 
-  getMaps(): Observable<any[]> {
-    return this.http.get<any[]>(this.apiUrl);
+  getMaps(campaignId?: number, systemId?: number): Observable<any[]> {
+    const params: Record<string, string> = {};
+    if (campaignId && campaignId > 0) params['campaignId'] = String(campaignId);
+    if (systemId && systemId > 0) params['systemId'] = String(systemId);
+    return this.http.get<any[]>(this.apiUrl, { params });
   }
 
   getMapById(id: number): Observable<any> {

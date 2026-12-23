@@ -47,6 +47,26 @@
         <span>Preview as a player</span>
       </label>
 
+      <h5>Tokens</h5>
+      <div class="tool-buttons">
+        <button
+          class="tool-btn"
+          [class.active]="board.activeTool() === 'delete-token'"
+          (click)="selectTool('delete-token')"
+          title="Click any token on the board to delete it"
+        >
+          <span>&#128465;</span> Delete Token
+        </button>
+        <button
+          class="tool-btn"
+          [disabled]="board.deletedTokensStack().length === 0"
+          (click)="undoDeleteToken()"
+          title="Restore the last deleted token"
+        >
+          <span>&#8630;</span> Undo ({{ board.deletedTokensStack().length }})
+        </button>
+      </div>
+
       <h5>Vision-blocking objects</h5>
       <div class="tool-buttons">
         @for (tool of drawTools; track tool.id) {

@@ -283,6 +283,9 @@ export class BoardViewer {
   }
 
   onViewportMouseDown(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.modal-overlay, .board-hud, .tools-panel')) return;
+
     const panWithLeft =
       event.button === 0 && this.board.activeTool() === 'none' && this.board.measureMode() === 'off';
     if (!panWithLeft && event.button !== 1) return;
@@ -407,7 +410,7 @@ export class BoardViewer {
 
   onToolClick(event: MouseEvent): void {
     const tool = this.board.activeTool();
-    if (tool === 'none' || !this.isDm()) return;
+    if (tool === 'none' || tool === 'delete-token' || !this.isDm()) return;
 
     const point = this.snapPoint(this.toMapPoint(event), event);
     const start = this.drawStart();
@@ -553,6 +556,17 @@ export class BoardViewer {
     }
   }
 
+  onDeleteToken(token: MapToken): void {
+    if (!this.isDm()) return;
+
+    this.tokenService.deleteToken(token.id, this.campaignId()).subscribe({
+      next: () => {
+        this.board.deletedTokensStack.update((stack) => [...stack, token]);
+      },
+      error: (err: any) => console.error('Failed to delete token:', err),
+    });
+  }
+
   // ======================= Mapas =======================
 
   openMapSelector(): void {
@@ -563,7 +577,7 @@ export class BoardViewer {
 
   fetchSavedMaps(): void {
     this.loadingMaps.set(true);
-    this.mapService.getMaps().subscribe({
+    this.mapService.getMaps(this.campaignId()).subscribe({
       next: (maps) => {
         this.availableMaps.set(maps);
         this.loadingMaps.set(false);

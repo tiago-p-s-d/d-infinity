@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MapGroupService } from '../../../services/gameplay/maps/group/maps-group-service';
 import { MapService } from '../../../services/gameplay/maps/map-service';
+import { SystemService } from '../../../services/gameplay/systems/system-service';
+import { CampaignService } from '../../../services/campaign/campaign.service';
 import { EditButton } from '../../layout/edit-button/edit-button';
 import { DeleteButton } from '../../layout/delete-button/delete-button';
 import { Header } from '../../layout/header/header';
@@ -27,21 +29,29 @@ export class Maps implements OnInit {
 
   mapGroups = signal<any[]>([]);
   maps = signal<any[]>([]);
+  systems = signal<any[]>([]);
+  campaigns = signal<any[]>([]);
 
   private fb = inject(FormBuilder);
   private mapGroupService = inject(MapGroupService);
   private mapService = inject(MapService);
+  private systemService = inject(SystemService);
+  private campaignService = inject(CampaignService);
 
   constructor() {
     this.mapForm = this.fb.group({
       name: ['', Validators.required],
-      mapGroupId: [null, Validators.required] 
+      mapGroupId: [null, Validators.required],
+      systemId: [null],
+      campaignId: [null]
     });
   }
 
   ngOnInit() {
     this.loadGroups();
-    this.loadMaps(); 
+    this.loadMaps();
+    this.systemService.getSystems().subscribe({ next: (s) => this.systems.set(s) });
+    this.campaignService.getCampaigns().subscribe({ next: (c) => this.campaigns.set(c) });
   }
 
   loadMaps() {

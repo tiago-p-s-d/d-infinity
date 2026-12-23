@@ -114,6 +114,10 @@ export class ChatService {
       this.mapTokenService.addTokenIfMissing(token);
     });
 
+    this.hubConnection.on('ReceiveTokenDeleted', (tokenId: number) => {
+      this.mapTokenService.removeTokenInMemory(tokenId);
+    });
+
     this.hubConnection.on('ReceiveMeasure', (m: RemoteMeasure) => this.board.onRemoteMeasure(m));
     this.hubConnection.on('ReceiveMeasureCleared', (p: { userId: number }) =>
       this.board.onRemoteMeasureCleared(p.userId)

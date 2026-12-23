@@ -61,6 +61,26 @@
             </div>
 
             <div class="full-field">
+              <label>System (Optional — D&amp;D, Pathfinder, Custom)</label>
+              <select formControlName="systemId">
+                <option [ngValue]="null">Any / Use Map Group</option>
+                @for (sys of systems(); track sys.id) {
+                  <option [ngValue]="sys.id">{{ sys.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="full-field">
+              <label>Campaign (Optional — Restrict to specific campaign)</label>
+              <select formControlName="campaignId">
+                <option [ngValue]="null">None (Available for selected System)</option>
+                @for (camp of campaigns(); track camp.id) {
+                  <option [ngValue]="camp.id">{{ camp.campaignName }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="full-field">
               <label>Select Map Image</label>
               <input type="file" (change)="onFileSelected($event)" accept="image/*">
             </div>

@@ -175,6 +175,10 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("name");
 
+                    b.Property<string>("Template")
+                        .HasColumnType("longtext")
+                        .HasColumnName("template");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedBy");
@@ -669,6 +673,10 @@ namespace Api.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CampaignId")
+                        .HasColumnType("int")
+                        .HasColumnName("campaign_id");
+
                     b.Property<int>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
@@ -708,6 +716,10 @@ namespace Api.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("varchar(8)")
                         .HasColumnName("scale_unit");
+
+                    b.Property<int?>("SystemId")
+                        .HasColumnType("int")
+                        .HasColumnName("system_id");
 
                     b.HasKey("Id");
 

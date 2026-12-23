@@ -101,9 +101,11 @@
           [offsetX]="gridOffsetX()"
           [offsetY]="gridOffsetY()"
           [zoom]="scale()"
-          [interactive]="board.measureMode() === 'off'"
+          [interactive]="(!isDm() || board.activeTool() === 'none' || board.activeTool() === 'delete-token') && board.measureMode() === 'off'"
+          [deleteMode]="isDm() && board.activeTool() === 'delete-token'"
           (tokenMoved)="onTokenMoved($event)"
           (tokenClicked)="onTokenClicked($event)"
+          (tokenDeleteRequested)="onDeleteToken($event)"
         />
 
         <!-- Régua: figuras dos outros usuários (sempre visíveis) e a minha -->
@@ -286,7 +288,7 @@
 
   <!-- Map Selection Modal -->
   @if (isDm() && showMapModal()) {
-    <div class="modal-overlay" (click)="showMapModal.set(false)">
+    <div class="modal-overlay" (mousedown)="$event.stopPropagation()" (click)="showMapModal.set(false)">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <header class="modal-header">
           <h4>DM's Map Library</h4>
@@ -341,7 +343,7 @@
 
   <!-- Add Token Modal -->
   @if (showTokenModal()) {
-    <div class="modal-overlay" (click)="showTokenModal.set(false)">
+    <div class="modal-overlay" (mousedown)="$event.stopPropagation()" (click)="showTokenModal.set(false)">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <header class="modal-header">
           <h4>Add Token to Board</h4>

@@ -48,6 +48,12 @@ public class MapModel
     [ForeignKey("MapGroupId")]
     public virtual MapGroup? MapGroup { get; set; }
 
+    [Column("campaign_id")]
+    public int? CampaignId { get; set; }
+
+    [Column("system_id")]
+    public int? SystemId { get; set; }
+
     [InverseProperty("Map")]
     public virtual ICollection<MapTokenModel> Tokens { get; set; } = new List<MapTokenModel>();
 }

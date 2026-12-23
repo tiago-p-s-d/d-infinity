@@ -43,4 +43,14 @@ export class MapTokenService {
       list.map((t) => (t.id === tokenId ? { ...t, coordX, coordY } : t))
     );
   }
+
+  deleteToken(tokenId: number, campaignId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${tokenId}`, { params: { campaignId } }).pipe(
+      tap(() => this.removeTokenInMemory(tokenId))
+    );
+  }
+
+  removeTokenInMemory(tokenId: number): void {
+    this.tokens.update((list) => list.filter((t) => t.id !== tokenId));
+  }
 }

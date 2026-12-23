@@ -35,4 +35,4 @@ export interface BoardState {
 }
 
 /** Ferramenta ativa do menu Tools do DM. */
-export type BoardTool = 'none' | 'wall' | 'door' | 'window';
+export type BoardTool = 'none' | 'wall' | 'door' | 'window' | 'delete-token';

@@ -9,9 +9,11 @@
       [style.height.px]="px(token)"
       [style.font-size.px]="px(token)"
       [class.draggable]="canMove(token)"
+      [class.delete-mode]="deleteMode() && isDm()"
       [class.dragging]="draggingId() === token.id"
       [class.passive]="!interactive()"
       (mousedown)="onMouseDown($event, token)"
+      (click)="onTokenClick($event, token)"
       (dblclick)="onTokenDblClick($event, token)"
     >
       <img [src]="token.tokenImage" [alt]="token.name" class="token-image" draggable="false" />

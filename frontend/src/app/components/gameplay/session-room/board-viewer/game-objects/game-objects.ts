@@ -21,9 +21,11 @@ export class GameObjects {
   zoom = input<number>(1.0);
   /** Com uma ferramenta de régua/desenho ativa os tokens não capturam o mouse. */
   interactive = input<boolean>(true);
+  deleteMode = input<boolean>(false);
 
   tokenMoved = output<{ tokenId: number; coordX: number; coordY: number }>();
   tokenClicked = output<MapToken>();
+  tokenDeleteRequested = output<MapToken>();
 
   // Posição provisória durante o arrasto. Fica em signal para a tela atualizar a cada movimento
   // (e a animação de deslizamento ser desligada só enquanto o usuário segura o token).
@@ -47,10 +49,18 @@ export class GameObjects {
   }
 
   canMove(token: MapToken): boolean {
-    return this.interactive() && (this.isDm() || this.isOwn(token));
+    return this.interactive() && !this.deleteMode() && (this.isDm() || this.isOwn(token));
+  }
+
+  onTokenClick(event: MouseEvent, token: MapToken): void {
+    if (!this.deleteMode() || !this.isDm()) return;
+    event.stopPropagation();
+    event.preventDefault();
+    this.tokenDeleteRequested.emit(token);
   }
 
   onTokenDblClick(event: MouseEvent, token: MapToken): void {
+    if (this.deleteMode()) return;
     event.stopPropagation();
     event.preventDefault();
     this.tokenClicked.emit(token);

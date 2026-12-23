@@ -170,4 +170,31 @@ public class MapTokensController(
 
         return CreatedAtAction(nameof(GetTokensByMap), new { mapId = token.MapId, campaignId = dto.CampaignId }, created);
     }
+
+    [HttpDelete("{tokenId:int}")]
+    public async Task<IActionResult> DeleteToken(int tokenId, [FromQuery] int campaignId)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var isDm = await _access.GetRoleAsync(campaignId, userId.Value);
+        if (isDm != true) return Forbid();
+
+        var activeMapId = await _context.Campaigns.AsNoTracking()
+            .Where(c => c.Id == campaignId)
+            .Select(c => c.CurrentMapId)
+            .FirstOrDefaultAsync();
+
+        var token = await _context.MapTokens
+            .FirstOrDefaultAsync(t => t.Id == tokenId && (activeMapId == null || t.MapId == activeMapId));
+
+        if (token == null) return NotFound();
+
+        _context.MapTokens.Remove(token);
+        await _context.SaveChangesAsync();
+
+        await _hub.Clients.Group(ChatHub.RoomName(campaignId)).SendAsync("ReceiveTokenDeleted", tokenId);
+
+        return NoContent();
+    }
 }

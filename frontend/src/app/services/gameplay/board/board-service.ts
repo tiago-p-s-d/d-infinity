@@ -10,6 +10,7 @@ import {
   MapObstacle,
   ObstacleKind,
 } from '../../../interfaces/board.model';
+import { MapToken } from '../../../interfaces/map-token.model';
 
 /** Régua de outro usuário, recebida pelo hub. */
 export interface RemoteMeasure {
@@ -43,6 +44,7 @@ export class BoardService {
   // ---- Estado de UI (local) ----
   measureMode = signal<MeasureMode>('off');
   measureSnap = signal(true);
+  deletedTokensStack = signal<MapToken[]>([]);
   remoteMeasures = signal<RemoteMeasure[]>([]);
   private remoteTimers = new Map<number, ReturnType<typeof setTimeout>>();
 

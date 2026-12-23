@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { BoardTool, ObstacleKind, SCALE_UNITS } from '../../../../../interfaces/board.model';
 import { BoardService } from '../../../../../services/gameplay/board/board-service';
+import { MapTokenService } from '../../../../../services/gameplay/token/map-token-service';
 
 type ToolsTab = 'fog' | 'grid';
 
@@ -20,6 +21,7 @@ export class BoardTools {
   closed = output<void>();
 
   board = inject(BoardService);
+  private tokenService = inject(MapTokenService);
 
   tab = signal<ToolsTab>('fog');
   localError = signal('');
@@ -75,6 +77,28 @@ export class BoardTools {
     const next = this.board.activeTool() === tool ? 'none' : tool;
     this.board.activeTool.set(next);
     if (next !== 'none') this.board.measureMode.set('off');
+  }
+
+  undoDeleteToken(): void {
+    const stack = this.board.deletedTokensStack();
+    if (stack.length === 0) return;
+
+    const last = stack[stack.length - 1];
+    this.board.deletedTokensStack.set(stack.slice(0, -1));
+
+    this.tokenService.createToken({
+      campaignId: this.campaignId(),
+      mapId: last.mapId,
+      name: last.name,
+      tokenImage: last.tokenImage,
+      characterSheetId: last.characterSheetId ?? undefined,
+      ownerUserId: last.ownerUserId ?? undefined,
+      coordX: last.coordX,
+      coordY: last.coordY,
+      size: last.size || 1,
+    }).subscribe({
+      error: (e) => this.fail(e, 'Could not restore deleted token.'),
+    });
   }
 
   toggleSelectedBlocksVision(): void {

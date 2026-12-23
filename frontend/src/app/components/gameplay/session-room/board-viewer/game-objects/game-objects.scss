@@ -48,6 +48,15 @@ $primary-blue: #007bff;
       box-shadow: 0 0.08em 0.2em rgba(0, 0, 0, 0.6);
     }
 
+    &.delete-mode {
+      cursor: crosshair;
+
+      &:hover {
+        border-color: #ef4444;
+        box-shadow: 0 0 0 0.08em rgba(239, 68, 68, 0.55);
+      }
+    }
+
     &.passive {
       pointer-events: none;
     }
