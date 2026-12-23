@@ -107,6 +107,7 @@ public class CampaignController : BaseGameplayController
         return Ok(campaign);
     }
 
+    [HttpPut("{id:int}")]
     [HttpPut("update/{id:int}")]
     public async Task<IActionResult> UpdateCampaign(int id, [FromBody] CampaignCreateDto dto)
     {
@@ -127,6 +128,7 @@ public class CampaignController : BaseGameplayController
         return Ok(membership.Campaign);
     }
 
+    [HttpDelete("{id:int}")]
     [HttpDelete("delete/{id:int}")]
     public async Task<IActionResult> DeleteCampaign(int id)
     {
@@ -287,7 +289,7 @@ public class CampaignController : BaseGameplayController
             return NotFound(new { message = $"Campaign {campaignId} not found." });
         }
 
-        if (!await _context.Maps.AnyAsync(m => m.Id == mapId))
+        if (!await _context.Maps.AnyAsync(m => m.Id == mapId && m.CreatedBy == userId))
         {
             return NotFound(new { message = $"Map {mapId} not found." });
         }
