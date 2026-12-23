@@ -59,14 +59,6 @@ export class SessionRoom implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.userSub = this.auth.user$.subscribe((user) => {
-      if (user?.id) {
-        const userId = Number(user.id);
-        this.currentUserId.set(userId);
-        this.loadUserSheet(userId);
-      }
-    });
-
     const routeId = this.route.snapshot.paramMap.get('id');
     if (routeId) {
       const id = Number(routeId);
@@ -74,6 +66,14 @@ export class SessionRoom implements OnInit, OnDestroy {
       this.chatService.startConnection(id);
       this.loadCampaignData(id);
     }
+
+    this.userSub = this.auth.user$.subscribe((user) => {
+      if (user?.id) {
+        const userId = Number(user.id);
+        this.currentUserId.set(userId);
+        this.loadUserSheet(userId);
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -107,17 +107,15 @@ export class SessionRoom implements OnInit, OnDestroy {
     const cId = this.campaignId();
 
     this.http
-      .get<any[]>(`${environment.apiUrl}/character-sheet`)
+      .get<any[]>(`${environment.apiUrl}/character-sheet`, {
+        params: cId > 0 ? { campaignId: cId.toString() } : {}
+      })
       .subscribe({
         next: (sheets) => {
-          const mySheet = sheets.find(
-            (s) => (s.playerId === userId || s.userId === userId) &&
-              (!s.campaignId || s.campaignId === cId)
-          ) || sheets.find((s) => s.playerId === userId || s.userId === userId);
+          const mySheet = sheets.find((s) => s.campaignId === cId)
+            || sheets.find((s) => !s.campaignId);
 
-          if (mySheet?.id) {
-            this.currentCharacterSheetId.set(mySheet.id);
-          }
+          this.currentCharacterSheetId.set(mySheet?.id ?? 0);
         },
         error: (err) => console.error('Error loading user character sheet:', err),
       });

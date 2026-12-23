@@ -194,6 +194,7 @@ public class SystemController(AppDbContext context) : BaseGameplayController
             {
                 Name = $"{sourceSheet.Name} ({cloneName})",
                 Definitions = sourceSheet.Definitions,
+                Template = sourceSheet.Template,
                 CreatedBy = userId.Value,
                 IsGlobal = false
             };

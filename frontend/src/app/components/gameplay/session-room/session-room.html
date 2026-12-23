@@ -34,6 +34,7 @@
           [modelName]="activeSheet().model?.name || ''"
           [isGlobal]="!!activeSheet().model?.isGlobal"
           [characterName]="activeSheet().characterName || ''"
+          [template]="activeSheet().model?.template || null"
           [definitions]="parsedDefinitions()"
           [values]="parsedValues()"
           [compendium]="sheetCompendium()"

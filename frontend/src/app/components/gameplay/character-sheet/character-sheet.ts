@@ -41,7 +41,8 @@ export class CharacterSheet implements OnInit {
 
   initForm(): void {
     this.sheetForm = this.fb.group({
-      name: ['', [Validators.required]]
+      name: ['', [Validators.required]],
+      template: ['']
     });
   }
 
@@ -62,13 +63,14 @@ export class CharacterSheet implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.sheetForm.valid && this.currentFields.length > 0) {
+    if (this.sheetForm.valid && (this.currentFields.length > 0 || (this.sheetForm.value.template || '').trim().length > 0)) {
       const raw = this.sheetForm.value;
 
       // Base payload matching the database schema
       const payload: any = {
         name: raw.name,
-        definitions: JSON.stringify(this.currentFields)
+        definitions: JSON.stringify(this.currentFields),
+        template: raw.template?.trim() || null
       };
 
       if (this.isEditing && this.editingId !== null) {
@@ -106,7 +108,8 @@ export class CharacterSheet implements OnInit {
     this.editingId = sheet.id;
 
     this.sheetForm.patchValue({
-      name: sheet.name
+      name: sheet.name,
+      template: sheet.template || ''
     });
 
     try {

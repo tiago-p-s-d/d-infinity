@@ -208,6 +208,7 @@
           [modelName]="details.system?.name || details.characterSheetModel?.name || ''"
           [isGlobal]="!!details.system?.isGlobal"
           [characterName]="'Sample Character'"
+          [template]="details.characterSheetModel?.template || null"
           [definitions]="parseSheetDefinitions(details.characterSheetModel?.definitions)"
           [values]="getDefaultSheetValues(details.characterSheetModel?.definitions)"
           [compendium]="{

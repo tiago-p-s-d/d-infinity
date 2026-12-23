@@ -41,11 +41,14 @@ public class CharacterSheetsController(AppDbContext context) : BaseGameplayContr
                 sheet.Id,
                 sheet.CharacterName,
                 sheet.CampaignId,
+                sheet.PlayerId,
+                sheet.ModelId,
                 sheet.Values,
                 Model = sheet.Model != null ? new
                 {
                     sheet.Model.Id,
                     sheet.Model.Name,
+                    sheet.Model.Template,
                     Definitions = JsonSerializer.Deserialize<object>(sheet.Model.Definitions, (JsonSerializerOptions?)null)
                 } : null
             })
@@ -58,6 +61,7 @@ public class CharacterSheetsController(AppDbContext context) : BaseGameplayContr
     public async Task<ActionResult<CharacterSheet>> GetCharacterSheet(int id)
     {
         var characterSheet = await _context.CharacterSheets
+            .Include(c => c.Model)
             .Include(c => c.Race)
             .Include(c => c.KnownSkills)
             .Include(c => c.KnownSpells)
@@ -86,11 +90,14 @@ public class CharacterSheetsController(AppDbContext context) : BaseGameplayContr
             sheet.Id,
             sheet.CharacterName,
             sheet.CampaignId,
+            sheet.PlayerId,
+            sheet.ModelId,
             sheet.Values,
             Model = sheet.Model != null ? new
             {
                 sheet.Model.Id,
                 sheet.Model.Name,
+                sheet.Model.Template,
                 Definitions = JsonSerializer.Deserialize<object>(sheet.Model.Definitions, (JsonSerializerOptions?)null)
             } : null
         });

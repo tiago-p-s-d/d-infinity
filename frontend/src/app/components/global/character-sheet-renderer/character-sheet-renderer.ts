@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -10,6 +10,12 @@ export interface SheetCompendium {
   items: { id: number; name: string }[];
 }
 
+export interface SheetTagNode {
+  tag: string;
+  attrs: Record<string, string>;
+  children: SheetTagNode[];
+}
+
 @Component({
   selector: 'app-character-sheet-renderer',
   standalone: true,
@@ -17,10 +23,11 @@ export interface SheetCompendium {
   templateUrl: './character-sheet-renderer.html',
   styleUrl: './character-sheet-renderer.scss',
 })
-export class CharacterSheetRenderer {
+export class CharacterSheetRenderer implements OnChanges {
   @Input() modelName: string = '';
   @Input() isGlobal: boolean = false;
   @Input() characterName: string = '';
+  @Input() template: string | null = null;
   @Input() definitions: any[] = [];
   @Input() values: Record<string, any> = {};
   @Input() readonly: boolean = false;
@@ -38,11 +45,15 @@ export class CharacterSheetRenderer {
 
   selectedPageIndex = 0;
 
-  // Drag-and-drop reorder state
+  // Parsed Tag Tree (when `template` is provided)
+  parsedRoot: SheetTagNode | null = null;
+  templateParseError: string | null = null;
+
+  // Drag-and-drop reorder state (for JSON layout mode)
   draggedFieldKey: string | null = null;
   dragOverFieldKey: string | null = null;
 
-  // Edge resize state
+  // Edge resize state (for JSON layout mode)
   private resizingField: any = null;
   private resizeAxis: 'x' | 'y' | 'xy' = 'x';
   private resizeStartX = 0;
@@ -51,6 +62,195 @@ export class CharacterSheetRenderer {
   private resizeStartRowSpan = 1;
   private resizeColWidth = 80;
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['template']) {
+      this.parseTemplateMarkup();
+    }
+  }
+
+  private parseTemplateMarkup(): void {
+    const raw = (this.template || '').trim();
+    if (!raw || !raw.startsWith('<')) {
+      this.parsedRoot = null;
+      this.templateParseError = null;
+      return;
+    }
+
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(raw, 'application/xml');
+      const parserError = doc.querySelector('parsererror');
+      if (parserError) {
+        this.parsedRoot = null;
+        this.templateParseError = parserError.textContent || 'Invalid XML template markup.';
+        return;
+      }
+
+      this.parsedRoot = this.domToTagNode(doc.documentElement);
+      this.templateParseError = null;
+      this.selectedPageIndex = 0;
+    } catch (err: any) {
+      this.parsedRoot = null;
+      this.templateParseError = err?.message || 'Error parsing template.';
+    }
+  }
+
+  private domToTagNode(el: Element): SheetTagNode {
+    const attrs: Record<string, string> = {};
+    for (let i = 0; i < el.attributes.length; i++) {
+      const attr = el.attributes[i];
+      attrs[attr.name] = attr.value;
+    }
+    const children: SheetTagNode[] = [];
+    for (let i = 0; i < el.children.length; i++) {
+      children.push(this.domToTagNode(el.children[i]));
+    }
+    return {
+      tag: el.tagName.toLowerCase(),
+      attrs,
+      children,
+    };
+  }
+
+  // =====================================================
+  // Tag Mode Helpers
+  // =====================================================
+  get tagPages(): SheetTagNode[] {
+    if (!this.parsedRoot) return [];
+    const pages = this.parsedRoot.children.filter(c => c.tag === 'page');
+    return pages.length > 0 ? pages : [this.parsedRoot];
+  }
+
+  get activeTagPage(): SheetTagNode | null {
+    const list = this.tagPages;
+    if (list.length === 0) return null;
+    if (this.selectedPageIndex >= list.length) {
+      this.selectedPageIndex = 0;
+    }
+    return list[this.selectedPageIndex];
+  }
+
+  getNodeStyle(node: SheetTagNode): Record<string, string> {
+    const a = node.attrs || {};
+    const style: Record<string, string> = {};
+
+    if (a['width']) style['width'] = a['width'];
+    if (a['height']) style['height'] = a['height'];
+    if (a['margin']) style['margin'] = a['margin'];
+    if (a['padding']) style['padding'] = a['padding'];
+    if (a['gap']) style['gap'] = a['gap'];
+    if (a['bg-color']) style['backgroundColor'] = a['bg-color'];
+    if (a['text-color']) style['color'] = a['text-color'];
+    if (a['border']) style['border'] = a['border'];
+    if (a['border-radius']) style['borderRadius'] = a['border-radius'];
+    if (a['font-size']) style['fontSize'] = a['font-size'];
+    if (a['font-weight']) style['fontWeight'] = a['font-weight'];
+    if (a['uppercase'] === 'true') style['textTransform'] = 'uppercase';
+
+    if (a['span']) style['gridColumn'] = `span ${a['span']}`;
+    if (a['col-span']) style['gridColumn'] = `span ${a['col-span']}`;
+    if (a['row-span']) style['gridRow'] = `span ${a['row-span']}`;
+
+    if (node.tag === 'grid' && a['cols']) {
+      style['gridTemplateColumns'] = `repeat(${a['cols']}, minmax(0, 1fr))`;
+    }
+
+    if (a['alignment']) {
+      style['textAlign'] = a['alignment'];
+      if (a['alignment'] === 'center') style['justifyContent'] = 'center';
+      if (a['alignment'] === 'right') style['justifyContent'] = 'flex-end';
+    }
+
+    if (a['valign']) {
+      style['alignItems'] = a['valign'] === 'top' ? 'flex-start' : a['valign'] === 'bottom' ? 'flex-end' : 'center';
+    }
+
+    // Inline CSS string fallback: style="letter-spacing: 1px; ..."
+    if (a['style']) {
+      for (const decl of a['style'].split(';')) {
+        const [prop, ...rest] = decl.split(':');
+        if (prop && rest.length > 0) {
+          style[prop.trim()] = rest.join(':').trim();
+        }
+      }
+    }
+
+    return style;
+  }
+
+  evaluateFormula(formula: string | undefined): string {
+    if (!formula) return '';
+    try {
+      // Safe expression evaluator supporting mod(key), prof(key), numbers, +, -
+      let expr = formula.replace(/mod\(([^)]+)\)/g, (_, key) => {
+        const score = Number(this.values[key.trim()] ?? 10);
+        const mod = Number.isNaN(score) ? 0 : Math.floor((score - 10) / 2);
+        return String(mod);
+      });
+
+      expr = expr.replace(/prof\(([^)]+)\)/g, (_, key) => {
+        const k = key.trim();
+        const isProf = !!this.values[`${k}_prof`];
+        const bonus = Number(this.values['proficiency_bonus'] ?? 2) || 2;
+        return String(isProf ? bonus : 0);
+      });
+
+      // Evaluate simple addition/subtraction tokens safely
+      const tokens = expr.replace(/\s+/g, '').match(/[+-]?[^+-]+/g) || [];
+      const total = tokens.reduce((sum, tok) => sum + (Number(tok) || 0), 0);
+      return total >= 0 ? `+${total}` : `${total}`;
+    } catch {
+      return '+0';
+    }
+  }
+
+  evaluateRawFormula(formula: string | undefined): number {
+    const formatted = this.evaluateFormula(formula);
+    return Number(formatted) || 0;
+  }
+
+  getRange(countStr: string | undefined): number[] {
+    const count = Math.max(1, Math.min(20, Number(countStr) || 3));
+    return Array.from({ length: count }, (_, i) => i + 1);
+  }
+
+  toggleCircle(bind: string, index: number): void {
+    if (this.readonly || !bind) return;
+    const current = Number(this.values[bind] ?? 0);
+    this.values[bind] = current === index ? index - 1 : index;
+    this.onValueChange();
+  }
+
+  getTableColumns(colsStr: string | undefined): string[] {
+    if (!colsStr) return ['Name', 'Bonus', 'Damage'];
+    return colsStr.split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  getTableRows(bind: string, rowCountStr: string | undefined): any[] {
+    const count = Math.max(1, Math.min(20, Number(rowCountStr) || 3));
+    if (!Array.isArray(this.values[bind])) {
+      this.values[bind] = Array.from({ length: count }, () => ({}));
+    }
+    while (this.values[bind].length < count) {
+      this.values[bind].push({});
+    }
+    return this.values[bind];
+  }
+
+  getSpellLines(bind: string, linesStr: string | undefined): any[] {
+    const count = Math.max(1, Math.min(20, Number(linesStr) || 6));
+    if (!Array.isArray(this.values[bind])) {
+      this.values[bind] = Array.from({ length: count }, () => ({ prepared: false, name: '' }));
+    }
+    while (this.values[bind].length < count) {
+      this.values[bind].push({ prepared: false, name: '' });
+    }
+    return this.values[bind];
+  }
+
+  // =====================================================
+  // JSON Layout Fallback Helpers (Custom FieldBuilder Sheets)
+  // =====================================================
   get sheetTheme(): string {
     for (const d of this.definitions || []) {
       if (d?.layout?.theme) return d.layout.theme;
@@ -103,15 +303,6 @@ export class CharacterSheetRenderer {
     return Array.from(map.entries()).map(([title, fields]) => ({ title, fields }));
   }
 
-  getCheckRowMod(opt: any): string {
-    const abilityKey = opt?.ability || 'strength';
-    const score = Number(this.values[abilityKey] ?? 10);
-    const base = Number.isNaN(score) ? 0 : Math.floor((score - 10) / 2);
-    const prof = this.values[`${opt.key}_prof`] ? Number(this.values['proficiency_bonus'] ?? 2) : 0;
-    const total = base + prof;
-    return total >= 0 ? `+${total}` : `${total}`;
-  }
-
   getFieldKey(field: any): string {
     return field.key || field.name || '';
   }
@@ -140,7 +331,16 @@ export class CharacterSheetRenderer {
     return mod >= 0 ? `+${mod}` : `${mod}`;
   }
 
-  // Compendium helpers (Select by Name -> Save ID)
+  getCheckRowMod(opt: any): string {
+    const abilityKey = opt?.ability || 'strength';
+    const score = Number(this.values[abilityKey] ?? 10);
+    const base = Number.isNaN(score) ? 0 : Math.floor((score - 10) / 2);
+    const prof = this.values[`${opt.key}_prof`] ? Number(this.values['proficiency_bonus'] ?? 2) : 0;
+    const total = base + prof;
+    return total >= 0 ? `+${total}` : `${total}`;
+  }
+
+  // Compendium helpers
   getCompendiumItems(dataSource?: string): { id: number; name: string }[] {
     switch (dataSource) {
       case 'classes': return this.compendium?.classes || [];

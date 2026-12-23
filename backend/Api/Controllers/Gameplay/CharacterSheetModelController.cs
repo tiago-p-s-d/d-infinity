@@ -58,6 +58,7 @@ public class CharacterSheetModelController(AppDbContext context) : BaseGameplayC
         {
             model.Id,
             model.Name,
+            model.Template,
             Definitions = JsonSerializer.Deserialize<object>(model.Definitions)
         });
     }

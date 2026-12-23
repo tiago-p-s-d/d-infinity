@@ -24,12 +24,20 @@
           </app-field-builder>
         </div>
 
-        @if (currentFields.length > 0) {
         <div class="full-field" style="margin-top: 1.5rem;">
-          <label style="margin-bottom: 0.6rem; display: block;">Interactive Sheet Layout Editor (Drag cards to reorder &bull; Drag edges to resize)</label>
+          <label>Custom Tag Markup (Optional XML &lt;sheet&gt;...&lt;/sheet&gt;)</label>
+          <textarea formControlName="template" rows="6"
+            style="width: 100%; background: #12141a; color: #e2e8f0; border: 1px solid #333846; border-radius: 6px; padding: 0.75rem; font-family: monospace; font-size: 0.82rem;"
+            placeholder="<sheet bg-color=&quot;#f5efe2&quot;><page title=&quot;Main&quot;>...</page></sheet>"></textarea>
+        </div>
+
+        @if (currentFields.length > 0 || (sheetForm.get('template')?.value || '').trim().length > 0) {
+        <div class="full-field" style="margin-top: 1.5rem;">
+          <label style="margin-bottom: 0.6rem; display: block;">Interactive Sheet Layout Editor / Live Preview</label>
           <app-character-sheet-renderer
             [modelName]="sheetForm.get('name')?.value || 'Custom Sheet'"
             [characterName]="'Preview Character'"
+            [template]="sheetForm.get('template')?.value || null"
             [definitions]="currentFields"
             [values]="previewValues"
             [readonly]="true"
