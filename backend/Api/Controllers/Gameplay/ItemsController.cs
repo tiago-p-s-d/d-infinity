@@ -20,8 +20,9 @@ public class ItemController(AppDbContext context) : BaseGameplayController
 
         return await _context.Items
             .Include(i => i.Group) 
-            .Where(i => i.CreatedBy == userId) 
-            .OrderByDescending(i => i.Id) 
+            .Where(i => i.CreatedBy == userId || i.IsGlobal) 
+            .OrderByDescending(i => i.IsGlobal)
+            .ThenByDescending(i => i.Id) 
             .ToListAsync();
     }
 
@@ -54,7 +55,7 @@ public class ItemController(AppDbContext context) : BaseGameplayController
         var existingItem = await _context.Items.FindAsync(id);
 
         if (existingItem == null) return NotFound();
-        if (existingItem.CreatedBy != userId) return Forbid();
+        if (existingItem.IsGlobal || existingItem.CreatedBy != userId) return Forbid();
 
         existingItem.Name = item.Name;
         existingItem.Description = item.Description;
@@ -74,7 +75,7 @@ public class ItemController(AppDbContext context) : BaseGameplayController
         var item = await _context.Items.FindAsync(id);
 
         if (item == null) return NotFound();
-        if (item.CreatedBy != userId) return Forbid();
+        if (item.IsGlobal || item.CreatedBy != userId) return Forbid();
 
         _context.Items.Remove(item);
         await _context.SaveChangesAsync();
@@ -88,7 +89,7 @@ public class ItemController(AppDbContext context) : BaseGameplayController
         if (userId == null) return Unauthorized();
 
         return await _context.ItemGroups
-            .Where(g => g.CreatedBy == userId)
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
             .ToListAsync();
     }
 

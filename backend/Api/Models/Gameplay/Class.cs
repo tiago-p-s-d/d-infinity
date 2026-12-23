@@ -29,7 +29,10 @@ public class ClassModel
     public virtual ClassGroup? Group { get; set; }
 
     [Column("created_by")]
-    public int CreatedBy { get; set; }
+    public int? CreatedBy { get; set; }
+
+    [Column("is_global")]
+    public bool IsGlobal { get; set; } = false;
 
     [ForeignKey("CreatedBy")]
     public virtual User? Creator { get; set; }

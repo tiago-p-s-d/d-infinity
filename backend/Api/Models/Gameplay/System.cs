@@ -17,7 +17,10 @@ public class SystemModel
     public required string Name { get; set; }
 
     [Column("created_by")]
-    public int CreatedBy { get; set; }
+    public int? CreatedBy { get; set; }
+
+    [Column("is_global")]
+    public bool IsGlobal { get; set; } = false;
 
     [ForeignKey("CreatedBy")]
     public Api.Models.User.User? Creator { get; set; }

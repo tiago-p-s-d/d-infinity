@@ -20,8 +20,9 @@ public class CurrencyController(AppDbContext context) : BaseGameplayController
         var userId = GetUserId();
         return await _context.Currencies
             .Include(c => c.Values)
-            .Where(c => c.CreatedBy == userId)
-            .OrderByDescending(c => c.Id)
+            .Where(c => c.CreatedBy == userId || c.IsGlobal)
+            .OrderByDescending(c => c.IsGlobal)
+            .ThenByDescending(c => c.Id)
             .ToListAsync();
     }
 
@@ -55,9 +56,10 @@ public class CurrencyController(AppDbContext context) : BaseGameplayController
         var userId = GetUserId();
         var currency = await _context.Currencies
             .Include(c => c.Values)
-            .FirstOrDefaultAsync(c => c.Id == id && c.CreatedBy == userId);
+            .FirstOrDefaultAsync(c => c.Id == id);
 
         if (currency == null) return NotFound();
+        if (currency.IsGlobal || currency.CreatedBy != userId) return Forbid();
 
         _context.Currencies.Remove(currency);
         await _context.SaveChangesAsync();

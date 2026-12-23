@@ -88,8 +88,12 @@
               <span class="badge">{{ race.group?.name || 'No Group' }}</span>
             </div>
             <div class="card-actions">
+              @if (!race.isGlobal) {
               <app-edit-button (onClick)="onEdit(race)"></app-edit-button>
               <app-delete-button (onClick)="onDelete(race)"></app-delete-button>
+              } @else {
+              <span class="badge">Global (Read-only)</span>
+              }
             </div>
           </div>
 

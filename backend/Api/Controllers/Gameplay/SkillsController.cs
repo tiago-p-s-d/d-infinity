@@ -23,8 +23,9 @@ public class SkillController(AppDbContext context) : BaseGameplayController
 
         return await _context.Skills
             .Include(s => s.Group) 
-            .Where(s => s.CreatedBy == userId)
-            .OrderByDescending(s => s.Id)
+            .Where(s => s.CreatedBy == userId || s.IsGlobal)
+            .OrderByDescending(s => s.IsGlobal)
+            .ThenByDescending(s => s.Id)
             .ToListAsync();
     }
 
@@ -57,7 +58,7 @@ public class SkillController(AppDbContext context) : BaseGameplayController
         var existingSkill = await _context.Skills.FindAsync(id);
 
         if (existingSkill == null) return NotFound();
-        if (existingSkill.CreatedBy != userId) return Forbid();
+        if (existingSkill.IsGlobal || existingSkill.CreatedBy != userId) return Forbid();
 
         existingSkill.Name = skill.Name;
         existingSkill.About = skill.About;
@@ -77,7 +78,7 @@ public class SkillController(AppDbContext context) : BaseGameplayController
         var skill = await _context.Skills.FindAsync(id);
 
         if (skill == null) return NotFound();
-        if (skill.CreatedBy != userId) return Forbid();
+        if (skill.IsGlobal || skill.CreatedBy != userId) return Forbid();
 
         _context.Skills.Remove(skill);
         await _context.SaveChangesAsync();
@@ -88,7 +89,12 @@ public class SkillController(AppDbContext context) : BaseGameplayController
     [HttpGet("groups")] 
     public async Task<ActionResult<IEnumerable<SkillGroup>>> GetGroups()
     {
-        return await _context.SkillGroups.ToListAsync();
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        return await _context.SkillGroups
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
+            .ToListAsync();
     }
 
     [HttpPost("groups")] 

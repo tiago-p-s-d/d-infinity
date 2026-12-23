@@ -85,8 +85,12 @@
             <span class="badge">{{ skill.group?.name }}</span>
           </div>
           <div class="card-actions">
+            @if (!skill.isGlobal) {
             <app-edit-button (onClick)="onEdit(skill)"></app-edit-button>
             <app-delete-button (onClick)="onDelete(skill)"></app-delete-button>
+            } @else {
+            <span class="badge">Global (Read-only)</span>
+            }
           </div>
         </div>
 

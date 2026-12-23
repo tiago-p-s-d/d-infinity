@@ -27,8 +27,9 @@ public class SpellController(AppDbContext context) : BaseGameplayController
 
         return await _context.Spells
             .Include(s => s.Group)
-            .Where(s => s.CreatedBy == userId)
-            .OrderByDescending(s => s.Id)
+            .Where(s => s.CreatedBy == userId || s.IsGlobal)
+            .OrderByDescending(s => s.IsGlobal)
+            .ThenByDescending(s => s.Id)
             .ToListAsync();
     }
 
@@ -81,7 +82,7 @@ public class SpellController(AppDbContext context) : BaseGameplayController
         var existingSpell = await _context.Spells.FindAsync(id);
 
         if (existingSpell == null) return NotFound();
-        if (existingSpell.CreatedBy != userId) return Forbid();
+        if (existingSpell.IsGlobal || existingSpell.CreatedBy != userId) return Forbid();
 
         existingSpell.Name = spell.Name;
         existingSpell.About = spell.About;
@@ -101,7 +102,7 @@ public class SpellController(AppDbContext context) : BaseGameplayController
         var spell = await _context.Spells.FindAsync(id);
 
         if (spell == null) return NotFound();
-        if (spell.CreatedBy != userId) return Forbid();
+        if (spell.IsGlobal || spell.CreatedBy != userId) return Forbid();
 
         _context.Spells.Remove(spell);
         await _context.SaveChangesAsync();
@@ -112,7 +113,12 @@ public class SpellController(AppDbContext context) : BaseGameplayController
     [HttpGet("groups")]
     public async Task<ActionResult<IEnumerable<SpellGroup>>> GetGroups()
     {
-        return await _context.SpellGroups.ToListAsync();
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        return await _context.SpellGroups
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
+            .ToListAsync();
     }
 
     [HttpPost("groups")]

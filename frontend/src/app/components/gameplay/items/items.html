@@ -91,8 +91,12 @@
         </div>
 
         <div class="card-actions">
+          @if (!item.isGlobal) {
           <app-edit-button (onClick)="onEdit(item)"></app-edit-button>
           <app-delete-button (onClick)="onDelete(item)"></app-delete-button>
+          } @else {
+          <span class="badge">Global (Read-only)</span>
+          }
         </div>
       </div>
       }

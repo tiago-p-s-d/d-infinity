@@ -21,8 +21,9 @@ public class ClassController(AppDbContext context) : BaseGameplayController
         var userId = GetUserId();
         return await _context.Classes
             .Include(c => c.Group)
-            .Where(c => c.CreatedBy == userId)
-            .OrderByDescending(c => c.Id)
+            .Where(c => c.CreatedBy == userId || c.IsGlobal)
+            .OrderByDescending(c => c.IsGlobal)
+            .ThenByDescending(c => c.Id)
             .ToListAsync();
     }
 
@@ -53,7 +54,7 @@ public class ClassController(AppDbContext context) : BaseGameplayController
         var existingClass = await _context.Classes.FindAsync(id);
 
         if (existingClass == null) return NotFound();
-        if (existingClass.CreatedBy != userId) return Forbid();
+        if (existingClass.IsGlobal || existingClass.CreatedBy != userId) return Forbid();
 
         // Atualize os campos necessários da sua ClassModel aqui
         existingClass.Name = classModel.Name;
@@ -80,7 +81,7 @@ public class ClassController(AppDbContext context) : BaseGameplayController
         var classEntry = await _context.Classes.FindAsync(id);
 
         if (classEntry == null) return NotFound();
-        if (classEntry.CreatedBy != userId) return Forbid();
+        if (classEntry.IsGlobal || classEntry.CreatedBy != userId) return Forbid();
 
         _context.Classes.Remove(classEntry);
         await _context.SaveChangesAsync();
@@ -93,7 +94,7 @@ public class ClassController(AppDbContext context) : BaseGameplayController
     {
         var userId = GetUserId();
         return await _context.ClassGroups
-            .Where(g => g.CreatedBy == userId)
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
             .ToListAsync();
     }
 

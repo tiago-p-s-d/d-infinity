@@ -22,15 +22,20 @@ public class CharacterSheetModelController(AppDbContext context) : BaseGameplayC
         if (userId == null) return Unauthorized();
 
         return await _context.CharacterSheetModels
-            .Where(m => m.CreatedBy == userId)
-            .OrderByDescending(m => m.Id)
+            .Where(m => m.CreatedBy == userId || m.IsGlobal)
+            .OrderByDescending(m => m.IsGlobal)
+            .ThenByDescending(m => m.Id)
             .ToListAsync();
     }
 
     [HttpGet("{id}")]
     public async Task<ActionResult<CharacterSheetModel>> GetById(int id)
     {
-        var model = await _context.CharacterSheetModels.FindAsync(id);
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        var model = await _context.CharacterSheetModels
+            .FirstOrDefaultAsync(m => m.Id == id && (m.CreatedBy == userId || m.IsGlobal));
 
         if (model == null) return NotFound();
         return model;
@@ -79,12 +84,12 @@ public class CharacterSheetModelController(AppDbContext context) : BaseGameplayC
 
         if (id != model.Id) return BadRequest();
 
-        var exists = await _context.CharacterSheetModels
-            .AnyAsync(m => m.Id == id && m.CreatedBy == userId);
-
-        if (!exists) return NotFound("Model not found or access denied.");
+        var existing = await _context.CharacterSheetModels.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+        if (existing == null) return NotFound("Model not found.");
+        if (existing.IsGlobal || existing.CreatedBy != userId) return Forbid();
 
         model.CreatedBy = userId.Value;
+        model.IsGlobal = false;
         model.Creator = null;
         _context.Entry(model).State = EntityState.Modified;
         await _context.SaveChangesAsync();
@@ -98,9 +103,10 @@ public class CharacterSheetModelController(AppDbContext context) : BaseGameplayC
         if (userId == null) return Unauthorized();
 
         var model = await _context.CharacterSheetModels
-            .FirstOrDefaultAsync(m => m.Id == id && m.CreatedBy == userId);
+            .FirstOrDefaultAsync(m => m.Id == id);
 
         if (model == null) return NotFound();
+        if (model.IsGlobal || model.CreatedBy != userId) return Forbid();
 
         _context.CharacterSheetModels.Remove(model);
         await _context.SaveChangesAsync();

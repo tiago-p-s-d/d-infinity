@@ -23,8 +23,9 @@ public class RacesController(AppDbContext context) : BaseGameplayController
 
         return await _context.Races
             .Include(r => r.Group) 
-            .Where(r => r.CreatedBy == userId)
-            .OrderByDescending(r => r.Id) 
+            .Where(r => r.CreatedBy == userId || r.IsGlobal)
+            .OrderByDescending(r => r.IsGlobal)
+            .ThenByDescending(r => r.Id) 
             .ToListAsync();
     }
 
@@ -58,7 +59,7 @@ public class RacesController(AppDbContext context) : BaseGameplayController
         var existingRace = await _context.Races.FindAsync(id);
 
         if (existingRace == null) return NotFound();
-        if (existingRace.CreatedBy != userId) return Forbid();
+        if (existingRace.IsGlobal || existingRace.CreatedBy != userId) return Forbid();
 
         existingRace.Name = race.Name;
         existingRace.About = race.About;
@@ -78,7 +79,7 @@ public class RacesController(AppDbContext context) : BaseGameplayController
         var race = await _context.Races.FindAsync(id);
 
         if (race == null) return NotFound();
-        if (race.CreatedBy != userId) return Forbid();
+        if (race.IsGlobal || race.CreatedBy != userId) return Forbid();
 
         _context.Races.Remove(race);
         await _context.SaveChangesAsync();
@@ -90,7 +91,12 @@ public class RacesController(AppDbContext context) : BaseGameplayController
     [HttpGet("groups")] 
     public async Task<ActionResult<IEnumerable<RaceGroup>>> GetGroups()
     {
-        return await _context.RaceGroups.ToListAsync();
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        return await _context.RaceGroups
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
+            .ToListAsync();
     }
 
     [HttpPost("groups")]
