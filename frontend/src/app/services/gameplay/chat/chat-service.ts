@@ -3,7 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import * as signalR from '@microsoft/signalr';
 import { ChatMessage } from '../../../interfaces/chat-message';
+import { MapToken } from '../../../interfaces/map-token.model';
 import { MapTokenService } from '../token/map-token-service';
+import { GridSettings } from '../../../interfaces/board.model';
+import { BoardService, RemoteMeasure } from '../board/board-service';
+import { environment } from '../../../../environments/environment';
 
 export interface MapState {
   campaignId: number;
@@ -17,10 +21,11 @@ export interface MapState {
   providedIn: 'root',
 })
 export class ChatService {
-  private apiUrl = 'http://localhost:5000/api/campaigns';
-  private hubUrl = 'http://localhost:5000/hubs/chat';
+  private apiUrl = `${environment.apiUrl}/campaigns`;
+  private hubUrl = environment.hubUrl;
 
   private mapTokenService = inject(MapTokenService);
+  private board = inject(BoardService);
 
   private hubConnection: signalR.HubConnection | null = null;
   public messages = signal<ChatMessage[]>([]);
@@ -57,8 +62,21 @@ export class ChatService {
     if (this.hubConnection && this.hubConnection.state === signalR.HubConnectionState.Connected) {
       this.hubConnection
         .invoke('MoveToken', campaignId, payload)
-        .catch((err) => console.error('Error invoking MoveToken on SignalR Hub:', err));
+        .catch((err) => console.warn('MoveToken rejected by the hub:', err?.message ?? err));
     }
+  }
+
+  /** Compartilha a régua com a sala (o servidor reenvia só aos outros). */
+  public shareMeasure(campaignId: number, m: { mode: string; x1: number; y1: number; x2: number; y2: number }): void {
+    if (this.hubConnection?.state !== signalR.HubConnectionState.Connected) return;
+    this.hubConnection
+      .invoke('ShareMeasure', campaignId, { mode: m.mode, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2 })
+      .catch((err) => console.warn('ShareMeasure rejected by the hub:', err?.message ?? err));
+  }
+
+  public clearMeasure(campaignId: number): void {
+    if (this.hubConnection?.state !== signalR.HubConnectionState.Connected) return;
+    this.hubConnection.invoke('ClearMeasure', campaignId).catch(() => {});
   }
 
   public startConnection(campaignId: number): void {
@@ -70,11 +88,9 @@ export class ChatService {
       return;
     }
 
-    const token = localStorage.getItem('token') || '';
-
     this.hubConnection = new signalR.HubConnectionBuilder()
       .withUrl(this.hubUrl, {
-        accessTokenFactory: () => token,
+        accessTokenFactory: () => localStorage.getItem('token') ?? '',
       })
       .withAutomaticReconnect()
       .build();
@@ -93,6 +109,27 @@ export class ChatService {
         this.mapTokenService.updateTokenPositionInMemory(data.tokenId, data.coordX, data.coordY);
       }
     );
+
+    this.hubConnection.on('ReceiveTokenCreated', (token: MapToken) => {
+      this.mapTokenService.addTokenIfMissing(token);
+    });
+
+    this.hubConnection.on('ReceiveTokenDeleted', (tokenId: number) => {
+      this.mapTokenService.removeTokenInMemory(tokenId);
+    });
+
+    this.hubConnection.on('ReceiveMeasure', (m: RemoteMeasure) => this.board.onRemoteMeasure(m));
+    this.hubConnection.on('ReceiveMeasureCleared', (p: { userId: number }) =>
+      this.board.onRemoteMeasureCleared(p.userId)
+    );
+
+    // Fog of war, objetos que bloqueiam visão e calibragem do grid: enviados pelo servidor após o DM salvar.
+    this.hubConnection.on('ReceiveFogSettings', (p) => this.board.onFogSettings(p));
+    this.hubConnection.on('ReceiveObstacles', (p) => this.board.onObstacles(p));
+    this.hubConnection.on('ReceiveGridSettings', (p: GridSettings) => {
+      this.board.onGrid(p);
+      this.mapState.update((s) => ({ ...s, gridCellSize: p.cellSize }));
+    });
 
     this.hubConnection.onreconnected(() => {
       this.isConnected.set(true);

@@ -20,30 +20,87 @@
         </div>
 
         <div class="sheet-grid">
-          @for (field of definitions; track field.name) {
+          @for (field of definitions; track (field.key || field.name)) {
 
-          @if (field.type === 'textarea') {
-          <div class="full-field">
-            <label>{{ field.name }}</label>
-            <textarea [formControlName]="field.name" [placeholder]="field.placeholder ?? ''"></textarea>
-          </div>
-          } @else if (field.type === 'select') {
-          <div class="field">
-            <label>{{ field.name }}</label>
-            <select [formControlName]="field.name">
-              <option [ngValue]="null" disabled>Select...</option>
-              @for (opt of field.options; track opt) {
-              <option [value]="opt">{{ opt }}</option>
-              }
-            </select>
-          </div>
-          } @else {
-          <div class="field">
-            <label>{{ field.name }}</label>
-            <input [type]="getFieldType(field.type)" [formControlName]="field.name"
-              [placeholder]="field.placeholder ?? field.name">
-          </div>
-          }
+            <!-- Compendium / Entity Reference with Array (Multi-select Chips) -->
+            @if (field.type === 'entity_reference' && field.isArray) {
+              <div class="full-field entity-picker-field">
+                <label>{{ field.label || field.name }}</label>
+                
+                <!-- Chips container showing already selected spells/items -->
+                <div class="selected-items-chips">
+                  @for (itemId of getSelectedIds(field.key || field.name); track itemId) {
+                    <span class="chip-badge">
+                      {{ getEntityLabel(field.dataSource, itemId) }}
+                      <button 
+                        type="button" 
+                        class="btn-chip-remove" 
+                        (click)="removeItem(field.key || field.name, itemId)" 
+                        title="Remove item">
+                        &times;
+                      </button>
+                    </span>
+                  } @empty {
+                    <span class="empty-chips-msg">No items selected yet.</span>
+                  }
+                </div>
+
+                <!-- Dropdown selector to pick and add an entity -->
+                <div class="entity-add-row">
+                  <select #selectElement>
+                    <option value="" disabled selected>Choose a {{ field.label || 'item' }} to add...</option>
+                    @for (option of getAvailableEntities(field.dataSource); track option.id) {
+                      <option 
+                        [value]="option.id" 
+                        [disabled]="isItemSelected(field.key || field.name, option.id)">
+                        {{ option.name }}
+                      </option>
+                    }
+                  </select>
+                  <button 
+                    type="button" 
+                    class="btn-add-item" 
+                    (click)="addItem(field.key || field.name, selectElement)">
+                    + Add
+                  </button>
+                </div>
+              </div>
+            } @else if (field.type === 'textarea') {
+              <div class="full-field">
+                <label>{{ field.label || field.name }}</label>
+                <textarea 
+                  [formControlName]="field.key || field.name" 
+                  [placeholder]="field.placeholder ?? ''">
+                </textarea>
+              </div>
+            } @else if (field.type === 'select') {
+              <div class="field">
+                <label>{{ field.label || field.name }}</label>
+                <select [formControlName]="field.key || field.name">
+                  <option [ngValue]="null" disabled>Select...</option>
+                  @for (opt of field.options; track opt) {
+                    <option [value]="opt">{{ opt }}</option>
+                  }
+                </select>
+              </div>
+            } @else if (field.type === 'boolean') {
+              <div class="field checkbox-field">
+                <label class="checkbox-label">
+                  <input 
+                    type="checkbox" 
+                    [formControlName]="field.key || field.name">
+                  {{ field.label || field.name }}
+                </label>
+              </div>
+            } @else {
+              <div class="field">
+                <label>{{ field.label || field.name }}</label>
+                <input 
+                  [type]="field.isArray ? 'text' : getFieldType(field.type)" 
+                  [formControlName]="field.key || field.name"
+                  [placeholder]="field.placeholder ?? (field.label || field.name)">
+              </div>
+            }
 
           }
         </div>

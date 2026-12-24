@@ -1,9 +1,11 @@
-// Variáveis de cores (ajuste conforme o seu theme global)
 $primary-blue: #007bff;
 $dark-bg: #1a1a1a;
 $card-bg: #242424;
 $border-color: #333;
 $text-muted: #888;
+$text-main: #f3f4f6;
+$accent-purple: #8b5cf6;
+$accent-blue: #60a5fa;
 $danger: #dc3545;
 
 .field-builder-container {
@@ -12,13 +14,23 @@ $danger: #dc3545;
   gap: 1rem;
   width: 100%;
 
-  .section-label {
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: $primary-blue;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 0.5rem;
+  .builder-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    .section-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: $primary-blue;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .builder-helper {
+      font-size: 0.8rem;
+      color: $text-muted;
+    }
   }
 }
 
@@ -30,9 +42,9 @@ $danger: #dc3545;
 
 .field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr auto; // Duas colunas iguais e o botão de lixo
+  grid-template-columns: 1.2fr 1fr 1fr 1.2fr auto;
   gap: 12px;
-  align-items: center;
+  align-items: end;
   padding: 12px;
   border-radius: 8px;
   background: $card-bg;
@@ -45,19 +57,36 @@ $danger: #dc3545;
   }
 
   .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+
+    label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: $text-muted;
+    }
+
     input, select {
       width: 100%;
       background: $dark-bg;
       border: 1px solid $border-color;
-      color: #fff;
+      color: $text-main;
       padding: 10px 12px;
       border-radius: 6px;
       font-size: 0.9rem;
       outline: none;
-      transition: border-color 0.2s;
+      transition: border-color 0.2s, box-shadow 0.2s;
 
       &:focus {
         border-color: $primary-blue;
+        box-shadow: 0 0 0 1px $primary-blue;
+      }
+
+      &::placeholder {
+        color: #555;
       }
     }
 
@@ -65,19 +94,116 @@ $danger: #dc3545;
       cursor: pointer;
     }
   }
-}
+
+  // Row for contextual options (list toggle, compendium selection, token bar)
+  .row-options-container {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba($border-color, 0.5);
+
+    .toggle-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: $text-muted;
+      cursor: pointer;
+      user-select: none;
+
+      input[type="checkbox"] {
+        accent-color: $primary-blue;
+        width: 15px;
+        height: 15px;
+        cursor: pointer;
+      }
+
+      &:hover {
+        color: $text-main;
+      }
+
+      &.highlight-toggle {
+        color: $accent-blue;
+      }
+    }
+
+    .inline-select-group {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+
+      label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: $accent-purple;
+        text-transform: uppercase;
+      }
+
+      select, .section-input {
+        background: $dark-bg;
+        border: 1px solid rgba($accent-purple, 0.7);
+        color: $text-main;
+        padding: 5px 8px;
+        border-radius: 4px;
+        font-size: 0.82rem;
+      }
+
+      .section-input {
+        width: 120px;
+      }
+    }
+  }
+
+  .field-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+
+    .btn-move {
+      background: $dark-bg;
+      border: 1px solid $border-color;
+      color: $text-muted;
+      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      font-size: 0.7rem;
+
+      &:hover:not(:disabled) {
+        color: $text-main;
+        border-color: $primary-blue;
+      }
+
+        &:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+        }
+      }
+    }
+  }
 
 .btn-remove {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   color: $text-muted;
   cursor: pointer;
-  padding: 8px;
-  font-size: 1.1rem;
-  transition: color 0.2s;
+  height: 40px;
+  width: 40px;
+  border-radius: 6px;
+  font-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
 
   &:hover {
-    color: $danger;
+    color: #fff;
+    background: rgba($danger, 0.2);
+    border-color: rgba($danger, 0.4);
   }
 }
 

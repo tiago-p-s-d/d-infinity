@@ -16,15 +16,40 @@
         </div>
 
         <div class="full-field" style="margin-top: 1.5rem;">
-      <app-field-builder 
-        (onSchemaChange)="updateSchema($event)"
-        [initialFields]="currentFields">
-      </app-field-builder>
-    </div>
+          <app-field-builder title="Sheet Attributes & Layout"
+            subtitle="Define attributes, grid width/height, sections, and order on the character sheet."
+            addFieldButtonText="Add Attribute"
+            [enableLayoutBuilder]="true"
+            [initialFields]="currentFields" (onSchemaChange)="updateSchema($event)">
+          </app-field-builder>
+        </div>
+
+        <div class="full-field" style="margin-top: 1.5rem;">
+          <label>Custom Tag Markup (Optional XML &lt;sheet&gt;...&lt;/sheet&gt;)</label>
+          <textarea formControlName="template" rows="6"
+            style="width: 100%; background: #12141a; color: #e2e8f0; border: 1px solid #333846; border-radius: 6px; padding: 0.75rem; font-family: monospace; font-size: 0.82rem;"
+            placeholder="<sheet bg-color=&quot;#f5efe2&quot;><page title=&quot;Main&quot;>...</page></sheet>"></textarea>
+        </div>
+
+        @if (currentFields.length > 0 || (sheetForm.get('template')?.value || '').trim().length > 0) {
+        <div class="full-field" style="margin-top: 1.5rem;">
+          <label style="margin-bottom: 0.6rem; display: block;">Interactive Sheet Layout Editor / Live Preview</label>
+          <app-character-sheet-renderer
+            [modelName]="sheetForm.get('name')?.value || 'Custom Sheet'"
+            [characterName]="'Preview Character'"
+            [template]="sheetForm.get('template')?.value || null"
+            [definitions]="currentFields"
+            [values]="previewValues"
+            [readonly]="true"
+            [editLayoutMode]="true"
+            (definitionsChange)="onVisualLayoutChange($event)"
+          />
+        </div>
+        }
 
         <div class="form-actions">
           @if (isEditing) {
-            <button type="button" class="btn-secondary" (click)="resetForm()">Cancel</button>
+          <button type="button" class="btn-secondary" (click)="resetForm()">Cancel</button>
           }
           <button type="submit" class="btn-primary" [disabled]="sheetForm.invalid">
             {{ isEditing ? 'Update Sheet' : 'Create Sheet' }}
@@ -35,19 +60,23 @@
 
     <div class="systems-grid">
       @for (sheet of sheets(); track sheet.id) {
-        <div class="system-card">
-          <div class="card-header-flex">
-            <h3>{{ sheet.name }}</h3>
-            <div class="card-actions">
-              <app-edit-button (onClick)="onEdit(sheet)"></app-edit-button>
-              <app-delete-button (onClick)="onDelete(sheet)"></app-delete-button>
-            </div>
-          </div>
-          
-          <div class="stats-mini">
-            <span><strong>Fields:</strong> {{ sheet.definitions }}</span>
+      <div class="system-card">
+        <div class="card-header-flex">
+          <h3>{{ sheet.name }}</h3>
+          <div class="card-actions">
+            @if (!sheet.isGlobal) {
+            <app-edit-button (onClick)="onEdit(sheet)"></app-edit-button>
+            <app-delete-button (onClick)="onDelete(sheet)"></app-delete-button>
+            } @else {
+            <span class="badge">Global (Read-only)</span>
+            }
           </div>
         </div>
+
+        <div class="stats-mini">
+          <span><strong>Fields:</strong> {{ sheet.definitions }}</span>
+        </div>
+      </div>
       }
     </div>
   </div>

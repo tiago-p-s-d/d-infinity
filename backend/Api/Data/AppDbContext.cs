@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Race> Races { get; set; } = null!;
     public DbSet<MapModel> Maps { get; set; } = null!;
     public DbSet<MapTokenModel> MapTokens { get; set; } = null!;
+    public DbSet<MapObstacle> MapObstacles { get; set; } = null!;
     public DbSet<MapGroup> MapGroups { get; set; } = null!;
     public DbSet<SpellGroup> SpellGroups { get; set; } = null!;
     public DbSet<RaceGroup> RaceGroups { get; set; } = null!;

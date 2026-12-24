@@ -36,4 +36,12 @@ public class Campaign
     [ForeignKey("CurrentMapId")]
     public virtual MapModel? CurrentMap { get; set; }
 
+    /// <summary>Quando ativo, jogadores só enxergam o que está no raio de visão dos tokens dos jogadores.</summary>
+    [Column("fog_enabled")]
+    public bool FogEnabled { get; set; }
+
+    /// <summary>Raio de visão dos tokens de jogadores, em casas do grid.</summary>
+    [Column("fog_vision_radius")]
+    public double FogVisionRadius { get; set; } = 6;
+
 }

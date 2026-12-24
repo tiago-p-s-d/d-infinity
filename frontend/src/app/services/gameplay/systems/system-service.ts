@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 export interface SystemModel {
   id: number;
   name: string;
+  isGlobal?: boolean;
 }
 
 @Injectable({
@@ -16,16 +17,24 @@ export class SystemService {
 
   constructor(private http: HttpClient) {}
 
-  private getHeaders() {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({ 'Authorization': `Bearer ${token}` });
-  }
 
   getSystems(): Observable<any[]> {
-    return this.http.get<any[]>(this.apiUrl, { headers: this.getHeaders() });
+    return this.http.get<any[]>(this.apiUrl);
+  }
+
+  getSystemDetails(id: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${id}/details`);
   }
 
   createSystem(payload: any): Observable<any> {
-    return this.http.post<any>(this.apiUrl, payload, { headers: this.getHeaders() });
+    return this.http.post<any>(this.apiUrl, payload);
+  }
+
+  cloneSystem(id: number, name?: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${id}/clone`, name ? { name } : {});
+  }
+
+  deleteSystem(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

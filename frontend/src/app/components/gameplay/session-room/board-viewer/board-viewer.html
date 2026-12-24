@@ -1,48 +1,245 @@
-<div class="board-viewport">
-  <div class="map-container">
-    @if (currentMapUrl()) {
-      <div class="map-transform" [style.transform]="'scale(' + zoom() + ')'">
-        <img [src]="currentMapUrl()" alt="Campaign Scene Map" class="active-map" #mapImg />
+<div
+  class="board-viewport"
+  #viewport
+  [class.panning]="isPanning()"
+  [class.drawing]="(isDm() && board.activeTool() !== 'none') || board.measureMode() !== 'off'"
+  (wheel)="onWheel($event)"
+  (mousedown)="onViewportMouseDown($event)"
+  (auxclick)="$event.preventDefault()"
+>
+  @if (currentMapUrl()) {
+    <div
+      class="map-transform"
+      [style.transform]="stageTransform()"
+      [style.width.px]="mapWidth() || null"
+      [style.height.px]="mapHeight() || null"
+    >
+      <img
+        [src]="currentMapUrl()"
+        alt="Campaign Scene Map"
+        class="active-map"
+        draggable="false"
+        (load)="onMapLoaded($event)"
+      />
 
-        <!-- High-Contrast SVG Grid Overlay bound to activeGridCellSize -->
-        <svg class="grid-overlay">
-          <defs>
-            <pattern
-              id="dynamic-grid-pattern"
-              [attr.width]="activeGridCellSize()"
-              [attr.height]="activeGridCellSize()"
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                [attr.d]="'M ' + activeGridCellSize() + ' 0 L 0 0 0 ' + activeGridCellSize()"
-                fill="none"
-                stroke="rgba(0, 0, 0, 0.75)"
-                stroke-width="1.8"
-              />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#dynamic-grid-pattern)" />
-        </svg>
+      @if (mapWidth() > 0) {
+        <!-- Grid calibrável: tamanho e deslocamento vêm do mapa salvo no servidor -->
+        @if (board.showGrid()) {
+          <svg class="layer grid-overlay" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
+            <defs>
+              <pattern
+                id="board-grid-pattern"
+                [attr.x]="gridOffsetX()"
+                [attr.y]="gridOffsetY()"
+                [attr.width]="cellSize()"
+                [attr.height]="cellSize()"
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  [attr.d]="'M ' + cellSize() + ' 0 L 0 0 L 0 ' + cellSize()"
+                  fill="none"
+                  stroke="rgba(0, 0, 0, 0.4)"
+                  stroke-width="2.5"
+                />
+                <path
+                  [attr.d]="'M ' + cellSize() + ' 0 L 0 0 L 0 ' + cellSize()"
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.55)"
+                  stroke-width="1"
+                />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#board-grid-pattern)" />
+          </svg>
+        }
 
-        <!-- Dynamic Game Objects Overlay bound to activeGridCellSize -->
+        <!-- Fog of war: máscara que revela apenas o campo de visão dos tokens dos jogadores -->
+        @if (fogActive()) {
+          <svg class="layer fog-layer" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
+            <defs>
+              <filter
+                id="board-fog-blur"
+                filterUnits="userSpaceOnUse"
+                x="0"
+                y="0"
+                [attr.width]="mapWidth()"
+                [attr.height]="mapHeight()"
+              >
+                <feGaussianBlur [attr.stdDeviation]="fogBlur()" />
+              </filter>
+              <mask
+                id="board-fog-mask"
+                maskUnits="userSpaceOnUse"
+                x="0"
+                y="0"
+                [attr.width]="mapWidth()"
+                [attr.height]="mapHeight()"
+              >
+                <rect [attr.width]="mapWidth()" [attr.height]="mapHeight()" fill="white" />
+                <g filter="url(#board-fog-blur)">
+                  @for (points of fogPolygonPoints(); track $index) {
+                    <polygon [attr.points]="points" fill="black" />
+                  }
+                </g>
+              </mask>
+            </defs>
+            <rect
+              [attr.width]="mapWidth()"
+              [attr.height]="mapHeight()"
+              fill="#000"
+              [attr.opacity]="fogOpacity()"
+              mask="url(#board-fog-mask)"
+            />
+          </svg>
+        }
+
         <app-game-objects
-          [tokens]="tokenService.tokens()"
+          [tokens]="visibleTokens()"
           [currentUserId]="currentUserId()"
           [isDm]="isDm()"
-          [cellSize]="activeGridCellSize()"
-          [zoom]="zoom()"
+          [cellSize]="cellSize()"
+          [offsetX]="gridOffsetX()"
+          [offsetY]="gridOffsetY()"
+          [zoom]="scale()"
+          [interactive]="(!isDm() || board.activeTool() === 'none' || board.activeTool() === 'delete-token') && board.measureMode() === 'off'"
+          [deleteMode]="isDm() && board.activeTool() === 'delete-token'"
           (tokenMoved)="onTokenMoved($event)"
+          (tokenClicked)="onTokenClicked($event)"
+          (tokenDeleteRequested)="onDeleteToken($event)"
         />
-      </div>
-    } @else {
-      <div class="empty-map">
-        <span>&#128506; No map currently selected</span>
-      </div>
-    }
-  </div>
+
+        <!-- Régua: figuras dos outros usuários (sempre visíveis) e a minha -->
+        <svg class="layer measure-layer remote" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
+          @for (r of remoteMeasurements(); track r.userId) {
+            <svg:g
+              app-measure-figure
+              [m]="r.measurement"
+              [start]="r.start"
+              [end]="r.end"
+              [scale]="scale()"
+              [color]="r.color"
+              [who]="r.userName"
+            />
+          }
+        </svg>
+
+        @if (board.measureMode() !== 'off') {
+          <svg class="layer measure-layer" [attr.width]="mapWidth()" [attr.height]="mapHeight()">
+            @if (measurement(); as m) {
+              <svg:g
+                app-measure-figure
+                [m]="m"
+                [start]="measureStart()!"
+                [end]="measureEnd()!"
+                [scale]="scale()"
+              />
+            }
+            <rect
+              class="measure-capture"
+              [attr.width]="mapWidth()"
+              [attr.height]="mapHeight()"
+              fill="transparent"
+              (mousedown)="onMeasureMouseDown($event)"
+            />
+          </svg>
+        }
+
+        <!-- Objetos do DM (muros, portas, janelas). Jogadores nunca os veem: o mapa já mostra a arte. -->
+        @if (isDm()) {
+          <svg
+            class="layer obstacle-layer"
+            [class.tool-active]="board.activeTool() !== 'none' && board.activeTool() !== 'delete-token'"
+            [attr.width]="mapWidth()"
+            [attr.height]="mapHeight()"
+          >
+            @for (o of board.obstacles(); track o.id) {
+              <line
+                class="obstacle"
+                [class.selected]="board.selectedObstacleId() === o.id"
+                [attr.x1]="o.x1"
+                [attr.y1]="o.y1"
+                [attr.x2]="o.x2"
+                [attr.y2]="o.y2"
+                [attr.stroke]="obstacleStroke(o)"
+                [attr.stroke-width]="(board.selectedObstacleId() === o.id ? 7 : 4) / scale()"
+                [attr.stroke-dasharray]="o.blocksVision ? null : 10 / scale() + ' ' + 8 / scale()"
+                [attr.opacity]="o.blocksVision ? 0.95 : 0.7"
+                stroke-linecap="round"
+              />
+              <!-- Área de clique mais larga que o traço visível -->
+              <line
+                class="obstacle-hit"
+                [attr.x1]="o.x1"
+                [attr.y1]="o.y1"
+                [attr.x2]="o.x2"
+                [attr.y2]="o.y2"
+                [attr.stroke-width]="16 / scale()"
+                stroke="transparent"
+                (mousedown)="$event.stopPropagation()"
+                (click)="selectObstacle($event, o)"
+              />
+            }
+
+            @if (drawStart(); as start) {
+              @if (drawCursor(); as cursor) {
+                <line
+                  class="obstacle-preview"
+                  [attr.x1]="start.x"
+                  [attr.y1]="start.y"
+                  [attr.x2]="cursor.x"
+                  [attr.y2]="cursor.y"
+                  [attr.stroke-width]="4 / scale()"
+                  stroke="#ffffff"
+                  stroke-dasharray="6 6"
+                />
+              }
+            }
+
+            @if (board.activeTool() !== 'none' && board.activeTool() !== 'delete-token') {
+              <rect
+                class="tool-capture"
+                [attr.width]="mapWidth()"
+                [attr.height]="mapHeight()"
+                fill="transparent"
+                (click)="onToolClick($event)"
+                (mousemove)="onToolMouseMove($event)"
+                (contextmenu)="cancelDrawing($event)"
+              />
+            }
+          </svg>
+        }
+      }
+    </div>
+  } @else {
+    <div class="empty-map">
+      <span>&#128506; No map currently selected</span>
+    </div>
+  }
+
+  @if (isDm() && showTools()) {
+    <app-board-tools
+      [campaignId]="campaignId()"
+      [error]="toolError()"
+      (closed)="showTools.set(false)"
+    />
+  }
+
+  @if (board.measureMode() !== 'off') {
+    <div class="tool-hint">
+      Drag from cell center to cell center &middot; Alt for free measuring &middot; Esc clears
+    </div>
+  } @else if (isDm() && board.activeTool() !== 'none') {
+    <div class="tool-hint">
+      @if (drawStart()) {
+        Click to add the next point &middot; Right-click / Esc to finish
+      } @else {
+        Click to place the first point &middot; Hold Alt for free placement &middot; Esc to leave the tool
+      }
+    </div>
+  }
 
   <!-- Player and DM Actions Toolbar -->
-  <div class="board-actions">
+  <div class="board-actions" (mousedown)="$event.stopPropagation()" (wheel)="$event.stopPropagation()">
     @if (canCreateToken()) {
       <button class="btn-primary-sm" (click)="showTokenModal.set(true)" title="Add your character token">
         &#43; Add Token
@@ -54,28 +251,44 @@
         <button class="btn-dm" (click)="openMapSelector()" title="Choose Map">
           <span class="icon">&#128506;</span> Change Map
         </button>
-
-        <!-- DM Grid Resolution Controls displaying activeGridCellSize -->
-        <div class="grid-controls" title="Adjust Grid Density">
-          <span class="control-label">&#9638; Grid:</span>
-          <button class="btn-tool" (click)="decreaseGridSize()" title="Decrease Cell Size (More cells)">&#8722;</button>
-          <span class="grid-display">{{ activeGridCellSize() }}px</span>
-          <button class="btn-tool" (click)="increaseGridSize()" title="Increase Cell Size (Fewer cells)">&#43;</button>
-        </div>
-
-        <!-- Zoom Controls -->
-        <div class="zoom-controls">
-          <button class="btn-zoom" (click)="zoomOut()" [disabled]="zoom() <= 0.3" title="Zoom Out">&#8722;</button>
-          <span class="zoom-display" (click)="resetZoom()" title="Click to reset">{{ (zoom() * 100).toFixed(0) }}%</span>
-          <button class="btn-zoom" (click)="zoomIn()" [disabled]="zoom() >= 3.0" title="Zoom In">&#43;</button>
-        </div>
+        <button
+          class="btn-dm"
+          [class.active]="showTools()"
+          (click)="showTools.set(!showTools())"
+          title="DM tools: fog of war, vision-blocking objects and grid"
+        >
+          <span class="icon">&#128736;</span> Tools
+        </button>
       </div>
     }
+
+    <!-- Régua: disponível para todos -->
+    <div class="dm-toolbar measure-toolbar">
+      @for (mode of measureModes; track mode.id) {
+        <button
+          class="btn-dm icon-only"
+          [class.active]="board.measureMode() === mode.id"
+          (click)="toggleMeasure(mode.id)"
+          [title]="mode.label"
+        >
+          {{ mode.icon }}
+        </button>
+      }
+    </div>
+
+    <!-- Câmera local: cada usuário controla o próprio zoom (roda do mouse) -->
+    <div class="dm-toolbar">
+      <div class="zoom-controls">
+        <button class="btn-zoom" (click)="zoomOut()" [disabled]="scale() <= 0.1" title="Zoom Out">&#8722;</button>
+        <span class="zoom-display" (click)="fitToView()" title="Click to fit the map">{{ (scale() * 100).toFixed(0) }}%</span>
+        <button class="btn-zoom" (click)="zoomIn()" [disabled]="scale() >= 4" title="Zoom In">&#43;</button>
+      </div>
+    </div>
   </div>
 
   <!-- Map Selection Modal -->
   @if (isDm() && showMapModal()) {
-    <div class="modal-overlay" (click)="showMapModal.set(false)">
+    <div class="modal-overlay" (mousedown)="$event.stopPropagation()" (click)="showMapModal.set(false)">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <header class="modal-header">
           <h4>DM's Map Library</h4>
@@ -130,7 +343,7 @@
 
   <!-- Add Token Modal -->
   @if (showTokenModal()) {
-    <div class="modal-overlay" (click)="showTokenModal.set(false)">
+    <div class="modal-overlay" (mousedown)="$event.stopPropagation()" (click)="showTokenModal.set(false)">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <header class="modal-header">
           <h4>Add Token to Board</h4>

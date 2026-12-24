@@ -11,10 +11,14 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class SpellController(AppDbContext context) : ControllerBase
+public class SpellController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
+    /// <summary>
+    /// GET /api/spell
+    /// Retorna as magias gerenciadas pelo usuário autenticado (Spell Forge).
+    /// </summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Spell>>> GetMySpells()
     {
@@ -22,10 +26,31 @@ public class SpellController(AppDbContext context) : ControllerBase
         if (userId == null) return Unauthorized();
 
         return await _context.Spells
-            .Include(s => s.Group) 
-            .Where(s => s.CreatedBy == userId)
-            .OrderByDescending(s => s.Id)
+            .Include(s => s.Group)
+            .Where(s => s.CreatedBy == userId || s.IsGlobal)
+            .OrderByDescending(s => s.IsGlobal)
+            .ThenByDescending(s => s.Id)
             .ToListAsync();
+    }
+
+    /// <summary>
+    /// GET /api/spell/compendium
+    /// Retorna todas as magias do compêndio para seleção nas fichas.
+    /// </summary>
+    [HttpGet("compendium")]
+    public async Task<ActionResult<IEnumerable<Spell>>> GetCompendiumSpells([FromQuery] int? campaignId = null)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        // Retorna o compêndio de magias cadastradas sem acoplar a DbSets de campanha
+        var spells = await _context.Spells
+            .AsNoTracking()
+            .Include(s => s.Group)
+            .OrderBy(s => s.Name)
+            .ToListAsync();
+
+        return Ok(spells);
     }
 
     [HttpPost]
@@ -35,7 +60,7 @@ public class SpellController(AppDbContext context) : ControllerBase
         if (userId == null) return Unauthorized();
 
         spell.CreatedBy = userId.Value;
-        spell.Creator = null; 
+        spell.Creator = null;
         spell.Group = null;
 
         _context.Spells.Add(spell);
@@ -57,7 +82,7 @@ public class SpellController(AppDbContext context) : ControllerBase
         var existingSpell = await _context.Spells.FindAsync(id);
 
         if (existingSpell == null) return NotFound();
-        if (existingSpell.CreatedBy != userId) return Forbid();
+        if (existingSpell.IsGlobal || existingSpell.CreatedBy != userId) return Forbid();
 
         existingSpell.Name = spell.Name;
         existingSpell.About = spell.About;
@@ -77,7 +102,7 @@ public class SpellController(AppDbContext context) : ControllerBase
         var spell = await _context.Spells.FindAsync(id);
 
         if (spell == null) return NotFound();
-        if (spell.CreatedBy != userId) return Forbid();
+        if (spell.IsGlobal || spell.CreatedBy != userId) return Forbid();
 
         _context.Spells.Remove(spell);
         await _context.SaveChangesAsync();
@@ -85,14 +110,18 @@ public class SpellController(AppDbContext context) : ControllerBase
         return NoContent();
     }
 
-
     [HttpGet("groups")]
     public async Task<ActionResult<IEnumerable<SpellGroup>>> GetGroups()
     {
-        return await _context.SpellGroups.ToListAsync();
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        return await _context.SpellGroups
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
+            .ToListAsync();
     }
 
-    [HttpPost("groups")] 
+    [HttpPost("groups")]
     public async Task<ActionResult<SpellGroup>> CreateGroup([FromBody] SpellGroup group)
     {
         if (string.IsNullOrEmpty(group.Name)) return BadRequest("Name is required");
@@ -103,9 +132,4 @@ public class SpellController(AppDbContext context) : ControllerBase
         return Ok(group);
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

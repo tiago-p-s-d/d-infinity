@@ -79,8 +79,12 @@
               <span class="badge">{{ cls.group?.name }}</span>
             </div>
             <div class="card-actions">
-                    <app-edit-button (onClick)="onEdit(cls)"></app-edit-button>
-                    <app-delete-button (onClick)="onDelete(cls)"></app-delete-button>
+              @if (!cls.isGlobal) {
+              <app-edit-button (onClick)="onEdit(cls)"></app-edit-button>
+              <app-delete-button (onClick)="onDelete(cls)"></app-delete-button>
+              } @else {
+              <span class="badge">Global (Read-only)</span>
+              }
             </div>
           </div>
           

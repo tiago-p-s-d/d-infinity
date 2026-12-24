@@ -1,0 +1,407 @@
+@if (templateParseError) {
+  <div class="tag-parse-error">
+    <strong>Template XML Error:</strong> {{ templateParseError }}
+  </div>
+}
+
+@if (parsedRoot) {
+  <!-- ===================================================== -->
+  <!-- TAG-BASED DECLARATIVE SHEET RENDERER (FROM DB)        -->
+  <!-- ===================================================== -->
+  <div class="tag-sheet-root" [ngStyle]="getNodeStyle(parsedRoot)"
+    [style.--tag-accent]="parsedRoot.attrs['accent-color'] || '#8c1d18'">
+
+    @if (tagPages.length > 1) {
+      <nav class="tag-page-tabs">
+        @for (p of tagPages; track $index) {
+          <button type="button" [class.active]="selectedPageIndex === $index" (click)="selectedPageIndex = $index">
+            {{ p.attrs['title'] || ('Page ' + ($index + 1)) }}
+          </button>
+        }
+      </nav>
+    }
+
+    @if (activeTagPage; as pageNode) {
+      <div class="tag-page-body" [ngStyle]="getNodeStyle(pageNode)">
+        @for (child of pageNode.children; track $index) {
+          <ng-container *ngTemplateOutlet="tagNodeTpl; context: { $implicit: child }"></ng-container>
+        }
+      </div>
+    }
+  </div>
+
+  <ng-template #tagNodeTpl let-node>
+    @switch (node.tag) {
+      @case ('header') {
+        <header class="tag-header" [ngStyle]="getNodeStyle(node)">
+          @for (child of node.children; track $index) {
+            <ng-container *ngTemplateOutlet="tagNodeTpl; context: { $implicit: child }"></ng-container>
+          }
+        </header>
+      }
+      @case ('grid') {
+        <div class="tag-grid" [ngStyle]="getNodeStyle(node)">
+          @for (child of node.children; track $index) {
+            <ng-container *ngTemplateOutlet="tagNodeTpl; context: { $implicit: child }"></ng-container>
+          }
+        </div>
+      }
+      @case ('col') {
+        <div class="tag-col" [ngStyle]="getNodeStyle(node)">
+          @for (child of node.children; track $index) {
+            <ng-container *ngTemplateOutlet="tagNodeTpl; context: { $implicit: child }"></ng-container>
+          }
+        </div>
+      }
+      @case ('row') {
+        <div class="tag-row" [ngStyle]="getNodeStyle(node)">
+          @for (child of node.children; track $index) {
+            <ng-container *ngTemplateOutlet="tagNodeTpl; context: { $implicit: child }"></ng-container>
+          }
+        </div>
+      }
+      @case ('box') {
+        <div class="tag-box" [attr.data-shape]="node.attrs['shape'] || 'parchment-box'" [ngStyle]="getNodeStyle(node)">
+          <div class="tag-box-content">
+            @for (child of node.children; track $index) {
+              <ng-container *ngTemplateOutlet="tagNodeTpl; context: { $implicit: child }"></ng-container>
+            }
+          </div>
+          @if (node.attrs['title']) {
+            <div class="tag-box-footer">{{ node.attrs['title'] }}</div>
+          }
+        </div>
+      }
+      @case ('logo') {
+        <div class="tag-logo" [ngStyle]="getNodeStyle(node)">{{ node.attrs['text'] }}</div>
+      }
+      @case ('label') {
+        <div class="tag-static-label" [ngStyle]="getNodeStyle(node)">{{ node.attrs['text'] }}</div>
+      }
+      @case ('divider') {
+        <hr class="tag-divider" [ngStyle]="getNodeStyle(node)" />
+      }
+      @case ('field') {
+        <div class="tag-field" [ngStyle]="getNodeStyle(node)">
+          @if (node.attrs['type'] === 'number') {
+            <input type="number"
+              [(ngModel)]="values[node.attrs['bind']]"
+              (ngModelChange)="onValueChange()"
+              [readonly]="readonly || node.attrs['readonly'] === 'true'"
+              [ngStyle]="{ textAlign: node.attrs['alignment'] || 'left', fontSize: node.attrs['font-size'] || 'inherit', fontWeight: node.attrs['font-weight'] || 'inherit' }" />
+          } @else {
+            <input type="text"
+              [value]="node.attrs['bind'] === 'character_name' && characterName ? characterName : (values[node.attrs['bind']] ?? '')"
+              (input)="values[node.attrs['bind']] = $any($event.target).value; onValueChange()"
+              [readonly]="readonly || node.attrs['readonly'] === 'true'"
+              [ngStyle]="{ textAlign: node.attrs['alignment'] || 'left', fontSize: node.attrs['font-size'] || 'inherit', fontWeight: node.attrs['font-weight'] || 'inherit' }" />
+          }
+          @if (node.attrs['label']) {
+            <span class="tag-field-label">{{ node.attrs['label'] }}</span>
+          }
+        </div>
+      }
+      @case ('textarea') {
+        <div class="tag-textarea" [ngStyle]="getNodeStyle(node)">
+          <textarea [attr.rows]="node.attrs['rows'] || 4"
+            [(ngModel)]="values[node.attrs['bind']]"
+            (ngModelChange)="onValueChange()"
+            [readonly]="readonly"></textarea>
+        </div>
+      }
+      @case ('checkbox') {
+        <label class="tag-checkbox-pill" [ngStyle]="getNodeStyle(node)">
+          <input type="checkbox" [(ngModel)]="values[node.attrs['bind']]" (ngModelChange)="onValueChange()" [disabled]="readonly" />
+          <span>{{ node.attrs['label'] }}</span>
+        </label>
+      }
+      @case ('circles') {
+        <div class="tag-circles-row" [ngStyle]="getNodeStyle(node)">
+          <span class="circles-label">{{ node.attrs['label'] }}</span>
+          <div class="circles-dots">
+            @for (idx of getRange(node.attrs['count']); track idx) {
+              <button type="button" class="circle-dot"
+                [class.filled]="(values[node.attrs['bind']] || 0) >= idx"
+                (click)="toggleCircle(node.attrs['bind'], idx)"
+                [disabled]="readonly"></button>
+            }
+          </div>
+        </div>
+      }
+      @case ('ability-box') {
+        <div class="tag-ability-box" [ngStyle]="getNodeStyle(node)">
+          <span class="ab-label">{{ node.attrs['label'] }}</span>
+          <div class="ab-mod">{{ getAbilityMod(node.attrs['bind']) }}</div>
+          <input type="number" class="ab-oval"
+            [(ngModel)]="values[node.attrs['bind']]"
+            (ngModelChange)="onValueChange()"
+            [readonly]="readonly" />
+        </div>
+      }
+      @case ('shield-stat') {
+        <div class="tag-shield-stat" [ngStyle]="getNodeStyle(node)">
+          <input type="number" [(ngModel)]="values[node.attrs['bind']]" (ngModelChange)="onValueChange()" [readonly]="readonly" />
+          <span>{{ node.attrs['label'] }}</span>
+        </div>
+      }
+      @case ('stat-pill') {
+        <div class="tag-stat-pill" [ngStyle]="getNodeStyle(node)">
+          @if (node.attrs['formula']) {
+            <span class="pill-val">{{ evaluateRawFormula(node.attrs['formula']) }}</span>
+          } @else {
+            <input type="number" class="pill-input" [(ngModel)]="values[node.attrs['bind']]" (ngModelChange)="onValueChange()" [readonly]="readonly" />
+          }
+          <span class="pill-label">{{ node.attrs['label'] }}</span>
+        </div>
+      }
+      @case ('check-row') {
+        <label class="tag-check-row" [ngStyle]="getNodeStyle(node)">
+          <input type="checkbox" [(ngModel)]="values[node.attrs['bind'] + '_prof']" (ngModelChange)="onValueChange()" [disabled]="readonly" />
+          <span class="cr-mod">{{ evaluateFormula(node.attrs['formula']) }}</span>
+          <span class="cr-label">{{ node.attrs['label'] }} @if (node.attrs['tag']) { <small>{{ node.attrs['tag'] }}</small> }</span>
+        </label>
+      }
+      @case ('table-rows') {
+        <div class="tag-table-wrap" [ngStyle]="getNodeStyle(node)">
+          <table class="tag-table">
+            <thead>
+              <tr>
+                @for (col of getTableColumns(node.attrs['cols']); track col) {
+                  <th>{{ col }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of getTableRows(node.attrs['bind'], node.attrs['rows']); track $index) {
+                <tr>
+                  @for (col of getTableColumns(node.attrs['cols']); track col) {
+                    <td>
+                      <input type="text" [(ngModel)]="row[col]" (ngModelChange)="onValueChange()" [readonly]="readonly" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('coin-slot') {
+        <div class="tag-coin-slot" [ngStyle]="getNodeStyle(node)">
+          <span>{{ node.attrs['label'] }}</span>
+          <input type="number" [(ngModel)]="values[node.attrs['bind']]" (ngModelChange)="onValueChange()" [readonly]="readonly" placeholder="0" />
+        </div>
+      }
+      @case ('compendium-select') {
+        <div class="tag-compendium-field" [ngStyle]="getNodeStyle(node)">
+          @if (node.attrs['multiple'] === 'true') {
+            <div class="custom-compendium-picker">
+              <div class="chips-wrap">
+                @for (id of getArrayValue(node.attrs['bind']); track id) {
+                  <span class="chip">
+                    {{ getCompendiumItemName(node.attrs['source'], id) }}
+                    @if (!readonly) {
+                      <button type="button" (click)="removeFromCompendiumArray(node.attrs['bind'], id)">&times;</button>
+                    }
+                  </span>
+                }
+              </div>
+              @if (!readonly) {
+                <select (change)="addToCompendiumArray(node.attrs['bind'], $event)">
+                  <option value="">+ {{ node.attrs['label'] || 'Selecionar' }}...</option>
+                  @for (item of getCompendiumItems(node.attrs['source']); track item.id) {
+                    <option [value]="item.id">{{ item.name }}</option>
+                  }
+                </select>
+              }
+            </div>
+          } @else {
+            <select [(ngModel)]="values[node.attrs['bind']]" (ngModelChange)="onValueChange()" [disabled]="readonly">
+              <option [ngValue]="null">Selecionar {{ node.attrs['label'] || '' }}...</option>
+              @for (item of getCompendiumItems(node.attrs['source']); track item.id) {
+                <option [ngValue]="item.id">{{ item.name }}</option>
+              }
+            </select>
+            @if (node.attrs['label']) {
+              <span class="tag-field-label">{{ node.attrs['label'] }}</span>
+            }
+          }
+        </div>
+      }
+      @case ('spell-group') {
+        <div class="tag-spell-group" [ngStyle]="getNodeStyle(node)">
+          <div class="sg-header">
+            <span class="sg-lvl">{{ node.attrs['level'] }}</span>
+            <span class="sg-title">{{ node.attrs['label'] }}</span>
+            @if (node.attrs['slots-bind']) {
+              <input type="number" class="sg-slot" [(ngModel)]="values[node.attrs['slots-bind']]" (ngModelChange)="onValueChange()" [readonly]="readonly" placeholder="Total" />
+            }
+            @if (node.attrs['used-bind']) {
+              <input type="number" class="sg-slot" [(ngModel)]="values[node.attrs['used-bind']]" (ngModelChange)="onValueChange()" [readonly]="readonly" placeholder="Usados" />
+            }
+          </div>
+          <div class="sg-lines">
+            @for (line of getSpellLines(node.attrs['bind'], node.attrs['lines']); track $index) {
+              <div class="sg-line-row">
+                <input type="checkbox" [(ngModel)]="line.prepared" (ngModelChange)="onValueChange()" [disabled]="readonly" />
+                <input type="text" [(ngModel)]="line.name" (ngModelChange)="onValueChange()" [readonly]="readonly" />
+              </div>
+            }
+          </div>
+        </div>
+      }
+      @case ('image-box') {
+        <div class="tag-image-box" [ngStyle]="getNodeStyle(node)">
+          @if (values[node.attrs['bind']]) {
+            <img [src]="values[node.attrs['bind']]" alt="Character Appearance" />
+          }
+          @if (!readonly) {
+            <input type="text" [(ngModel)]="values[node.attrs['bind']]" (ngModelChange)="onValueChange()" [placeholder]="node.attrs['label'] || 'URL da imagem...'" />
+          }
+        </div>
+      }
+    }
+  </ng-template>
+} @else {
+  <!-- ===================================================== -->
+  <!-- FALLBACK: JSON 12-COLUMN GRID RENDERER (CUSTOM SHEETS) -->
+  <!-- ===================================================== -->
+  <div class="db-sheet-root" [attr.data-theme]="sheetTheme" [class.layout-edit-active]="editLayoutMode">
+    <header class="db-sheet-banner">
+      <div class="banner-title">
+        <span class="system-tag">{{ modelName || 'Character Sheet' }}</span>
+        <h2>{{ characterName || values['character_name'] || 'Character Sheet' }}</h2>
+      </div>
+    </header>
+
+    @if (pages.length > 1) {
+      <nav class="db-page-tabs">
+        @for (page of pages; track page; let idx = $index) {
+          <button type="button" [class.active]="selectedPageIndex === idx" (click)="selectedPageIndex = idx">
+            {{ page }}
+          </button>
+        }
+      </nav>
+    }
+
+    @if (editLayoutMode) {
+      <div class="layout-edit-hint">
+        Drag any card to reorder or move between sections &bull; Drag the right, bottom, or corner edge to resize.
+      </div>
+    }
+
+    @if (getSectionsForColumn(0).length > 0) {
+      <div class="db-sections-stack">
+        @for (section of getSectionsForColumn(0); track section.title) {
+          <ng-container *ngTemplateOutlet="sectionTpl; context: { $implicit: section }"></ng-container>
+        }
+      </div>
+    }
+
+    @if (hasMultiColumnLayout) {
+      <div class="db-three-col-layout">
+        @for (colNum of [1, 2, 3]; track colNum) {
+          <div class="db-col-stack">
+            @for (section of getSectionsForColumn(colNum); track section.title) {
+              <ng-container *ngTemplateOutlet="sectionTpl; context: { $implicit: section }"></ng-container>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <ng-template #sectionTpl let-section>
+      <section class="db-sheet-section">
+        <h4 class="db-section-title">{{ section.title }}</h4>
+        <div class="db-grid-12">
+          @for (field of section.fields; track getFieldKey(field)) {
+            <div class="db-grid-cell"
+              [class.variant-ability]="getFieldVariant(field) === 'ability_box'"
+              [class.variant-shield]="getFieldVariant(field) === 'shield'"
+              [class.variant-badge]="getFieldVariant(field) === 'stat_badge'"
+              [class.variant-header]="getFieldVariant(field) === 'header_field'"
+              [class.variant-checklist]="getFieldVariant(field) === 'check_list'"
+              [class.is-draggable]="editLayoutMode"
+              [class.is-drag-over]="dragOverFieldKey === getFieldKey(field)"
+              [attr.draggable]="editLayoutMode ? 'true' : null"
+              (dragstart)="onDragStart($event, field)"
+              (dragover)="onDragOver($event, field)"
+              (drop)="onDrop($event, field)"
+              (dragend)="onDragEnd()"
+              [style.grid-column]="'span ' + getColSpan(field)"
+              [style.grid-row]="'span ' + getRowSpan(field)">
+
+              <label [for]="'cs_' + getFieldKey(field)" class="cell-label">
+                <span>
+                  @if (editLayoutMode) { <span class="drag-grip">&#9776;</span> }
+                  {{ field.label || field.name }}
+                </span>
+                <span class="cell-badges">
+                  @if (editLayoutMode) {
+                    <span class="size-pill">{{ getColSpan(field) }}/12 &times; {{ getRowSpan(field) }}</span>
+                  }
+                  @if (field.isTokenBar) {
+                    <span class="token-bar-pill">Token Bar</span>
+                  }
+                </span>
+              </label>
+
+              @if (field.type === 'entity_reference') {
+                @if (field.isArray) {
+                  <div class="custom-compendium-picker">
+                    <div class="chips-wrap">
+                      @for (id of getArrayValue(getFieldKey(field)); track id) {
+                        <span class="chip">
+                          {{ getCompendiumItemName(field.dataSource, id) }}
+                          @if (!readonly) {
+                            <button type="button" (click)="removeFromCompendiumArray(getFieldKey(field), id)">&times;</button>
+                          }
+                        </span>
+                      }
+                    </div>
+                    @if (!readonly) {
+                      <select (change)="addToCompendiumArray(getFieldKey(field), $event)">
+                        <option value="">+ Select {{ field.dataSource || 'item' }}...</option>
+                        @for (item of getCompendiumItems(field.dataSource); track item.id) {
+                          <option [value]="item.id">{{ item.name }}</option>
+                        }
+                      </select>
+                    }
+                  </div>
+                } @else {
+                  <select [id]="'cs_' + getFieldKey(field)"
+                    [(ngModel)]="values[getFieldKey(field)]" (ngModelChange)="onValueChange()" [disabled]="readonly">
+                    <option [ngValue]="null">Select {{ field.label || field.dataSource }}...</option>
+                    @for (item of getCompendiumItems(field.dataSource); track item.id) {
+                      <option [ngValue]="item.id">{{ item.name }}</option>
+                    }
+                  </select>
+                }
+              } @else if (field.type === 'number' || field.type === 'resource_tracker') {
+                <input [id]="'cs_' + getFieldKey(field)" type="number"
+                  [(ngModel)]="values[getFieldKey(field)]" (ngModelChange)="onValueChange()" [readonly]="readonly" />
+              } @else if (field.type === 'boolean') {
+                <label class="bool-toggle">
+                  <input [id]="'cs_' + getFieldKey(field)" type="checkbox"
+                    [(ngModel)]="values[getFieldKey(field)]" (ngModelChange)="onValueChange()" [disabled]="readonly" />
+                  <span>{{ values[getFieldKey(field)] ? 'Yes' : 'No' }}</span>
+                </label>
+              } @else if (field.type === 'textarea') {
+                <textarea [id]="'cs_' + getFieldKey(field)" rows="3"
+                  [(ngModel)]="values[getFieldKey(field)]" (ngModelChange)="onValueChange()" [readonly]="readonly"></textarea>
+              } @else {
+                <input [id]="'cs_' + getFieldKey(field)" type="text"
+                  [(ngModel)]="values[getFieldKey(field)]" (ngModelChange)="onValueChange()" [readonly]="readonly" />
+              }
+
+              @if (editLayoutMode) {
+                <div class="resize-handle-right" (pointerdown)="startResize($event, field, 'x')" title="Drag to resize width"></div>
+                <div class="resize-handle-bottom" (pointerdown)="startResize($event, field, 'y')" title="Drag to resize height"></div>
+                <div class="resize-handle-corner" (pointerdown)="startResize($event, field, 'xy')" title="Drag to resize"></div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    </ng-template>
+  </div>
+}

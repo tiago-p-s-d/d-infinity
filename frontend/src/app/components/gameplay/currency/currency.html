@@ -34,8 +34,12 @@
           <div class="card-header-flex">
             <h3>{{ curr.name }}</h3>
             <div class="card-actions">
+              @if (!curr.isGlobal) {
               <app-edit-button></app-edit-button>
               <app-delete-button (onClick)="onDelete(curr)"></app-delete-button>
+              } @else {
+              <span class="badge">Global (Read-only)</span>
+              }
             </div>
           </div>
           

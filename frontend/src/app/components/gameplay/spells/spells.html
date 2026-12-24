@@ -79,8 +79,12 @@
               <span class="badge">{{ spell.group?.name }}</span>
             </div>
             <div class="card-actions">
-                    <app-edit-button (onClick)="onEdit(spell)"></app-edit-button>
-                    <app-delete-button (onClick)="onDelete(spell)"></app-delete-button>
+              @if (!spell.isGlobal) {
+              <app-edit-button (onClick)="onEdit(spell)"></app-edit-button>
+              <app-delete-button (onClick)="onDelete(spell)"></app-delete-button>
+              } @else {
+              <span class="badge">Global (Read-only)</span>
+              }
             </div>
           </div>
           

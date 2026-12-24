@@ -1,28 +1,178 @@
 <div class="field-builder-container">
-  <label class="section-label">Structure Definitions</label>
-  
+  @if (title) {
+    <div class="builder-header">
+      <label class="section-label">{{ title }}</label>
+      @if (subtitle) {
+        <span class="builder-helper">{{ subtitle }}</span>
+      }
+    </div>
+  }
+
   <div class="fields-list">
     @for (field of fields; track $index) {
       <div class="field-row card-bg">
+        <!-- Field Display Name -->
         <div class="input-group">
-          <input [(ngModel)]="field.name" placeholder="Field Name (ex: Gold, Str)">
+          <label>Label</label>
+          <input 
+            type="text" 
+            [(ngModel)]="field.label" 
+            (ngModelChange)="onLabelChange(field, $index)"
+            placeholder="Ex: Known Spells, Strength, HP">
         </div>
-        
+
+        <!-- Field System Key -->
         <div class="input-group">
-          <select [(ngModel)]="field.type">
-            <option value="number">Number </option>
-            <option value="string">Text </option>
-            <option value="boolean">Checkbox </option>
+          <label>Key</label>
+          <input 
+            type="text" 
+            [(ngModel)]="field.key" 
+            (ngModelChange)="emitChanges()"
+            placeholder="Ex: known_spells, str, hp">
+        </div>
+
+        <!-- Data Type -->
+        <div class="input-group">
+          <label>Type</label>
+          <select [(ngModel)]="field.type" (ngModelChange)="onTypeChange(field)">
+            <option value="number">Number</option>
+            <option value="string">Text</option>
+            <option value="textarea">Long Text</option>
+            <option value="boolean">Boolean</option>
+            <option value="entity_reference">Compendium Reference</option>
+            <option value="resource_tracker">Resource Tracker (Bar)</option>
           </select>
         </div>
 
-        <button type="button" class="btn-remove" (click)="removeField($index)" title="Remove field">
-          <h1>-</h1></button>
+        <!-- Direct / Default Value -->
+        <div class="input-group">
+          <label>Value / Default</label>
+          @if (field.isArray) {
+            <input 
+              type="text" 
+              [(ngModel)]="field.value" 
+              (ngModelChange)="emitChanges()"
+              placeholder="Ex: [1, 5, 12] (ID array)">
+          } @else if (field.type === 'boolean') {
+            <select [(ngModel)]="field.value" (ngModelChange)="emitChanges()">
+              <option [ngValue]="false">False</option>
+              <option [ngValue]="true">True</option>
+            </select>
+          } @else if (field.type === 'number' || field.type === 'resource_tracker') {
+            <input 
+              type="number" 
+              [(ngModel)]="field.value" 
+              (ngModelChange)="emitChanges()"
+              placeholder="0">
+          } @else {
+            <input 
+              type="text" 
+              [(ngModel)]="field.value" 
+              (ngModelChange)="emitChanges()"
+              placeholder="Value or default...">
+          }
         </div>
+
+        <!-- Action Buttons (Reorder & Remove) -->
+        <div class="field-row-actions">
+          @if (enableLayoutBuilder) {
+            <button type="button" class="btn-move" [disabled]="$index === 0" (click)="moveField($index, -1)" title="Move up">&#9650;</button>
+            <button type="button" class="btn-move" [disabled]="$index === fields.length - 1" (click)="moveField($index, 1)" title="Move down">&#9660;</button>
+          }
+          <button type="button" class="btn-remove" (click)="removeField($index)" title="Remove field">
+            &times;
+          </button>
+        </div>
+
+        <!-- Secondary Row Options (Compendium, List toggle, Token bar) -->
+        <div class="row-options-container">
+          <!-- List / Array Toggle -->
+          <label class="toggle-option">
+            <input 
+              type="checkbox" 
+              [(ngModel)]="field.isArray" 
+              (ngModelChange)="onArrayToggle(field)">
+            <span>List of items / ID Array</span>
+          </label>
+
+          <!-- Compendium Target (When entity_reference) -->
+          @if (field.type === 'entity_reference') {
+            <div class="inline-select-group">
+              <label>Compendium:</label>
+              <select [(ngModel)]="field.dataSource" (ngModelChange)="emitChanges()">
+                <option value="classes">Class Compendium (Class ID)</option>
+                <option value="races">Race / Ancestry Compendium (Race ID)</option>
+                <option value="spells">Spell Compendium (Spell IDs)</option>
+                <option value="inventory_items">Items & Equipment (Item IDs)</option>
+                <option value="skills">Skills & Maneuvers (Skill IDs)</option>
+                <option value="traits">Features & Traits (Trait IDs)</option>
+              </select>
+            </div>
+          }
+
+          <!-- Token Bar Toggle (When resource_tracker) -->
+          @if (field.type === 'resource_tracker') {
+            <label class="toggle-option highlight-toggle">
+              <input 
+                type="checkbox" 
+                [(ngModel)]="field.isTokenBar" 
+                (ngModelChange)="emitChanges()">
+              <span>Display as floating bar over board token</span>
+            </label>
+          }
+
+          <!-- Layout Controls (When enableLayoutBuilder) -->
+          @if (enableLayoutBuilder && field.layout) {
+            <div class="inline-select-group layout-controls">
+              <label>Width:</label>
+              <select [(ngModel)]="field.layout.colSpan" (ngModelChange)="emitChanges()">
+                <option [ngValue]="2">Tiny (2/12)</option>
+                <option [ngValue]="3">Quarter (3/12)</option>
+                <option [ngValue]="4">Third (4/12)</option>
+                <option [ngValue]="6">Half (6/12)</option>
+                <option [ngValue]="8">Wide (8/12)</option>
+                <option [ngValue]="12">Full (12/12)</option>
+              </select>
+
+              <label>Height:</label>
+              <select [(ngModel)]="field.layout.rowSpan" (ngModelChange)="emitChanges()">
+                <option [ngValue]="1">1 row</option>
+                <option [ngValue]="2">2 rows</option>
+                <option [ngValue]="3">3 rows</option>
+              </select>
+
+              <label>Page:</label>
+              <input
+                type="text"
+                class="section-input"
+                [(ngModel)]="field.layout.page"
+                (ngModelChange)="emitChanges()"
+                placeholder="Ex: Page 1">
+
+              <label>Section:</label>
+              <input
+                type="text"
+                class="section-input"
+                [(ngModel)]="field.layout.section"
+                (ngModelChange)="emitChanges()"
+                placeholder="Ex: Combat, Stats">
+
+              <label>Style:</label>
+              <select [(ngModel)]="field.layout.variant" (ngModelChange)="emitChanges()">
+                <option value="default">Standard</option>
+                <option value="ability_box">Ability Box (+Mod)</option>
+                <option value="shield">Shield (AC)</option>
+                <option value="stat_badge">Stat Badge</option>
+                <option value="header_field">Header Field</option>
+              </select>
+            </div>
+          }
+        </div>
+      </div>
     }
   </div>
 
   <button type="button" class="btn-add-dashed" (click)="addField()">
-    <i class="fas fa-plus"></i> Add another field?
+    <i class="fas fa-plus"></i> {{ addFieldButtonText }}
   </button>
 </div>

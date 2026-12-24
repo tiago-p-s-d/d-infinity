@@ -17,7 +17,7 @@ public class CharacterSheetUpdateDto
 [ApiController]
 [Route("api/character-sheet")]
 [Authorize]
-public class CharacterSheetsController(AppDbContext context) : ControllerBase
+public class CharacterSheetsController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
     [HttpGet]
@@ -41,11 +41,14 @@ public class CharacterSheetsController(AppDbContext context) : ControllerBase
                 sheet.Id,
                 sheet.CharacterName,
                 sheet.CampaignId,
+                sheet.PlayerId,
+                sheet.ModelId,
                 sheet.Values,
                 Model = sheet.Model != null ? new
                 {
                     sheet.Model.Id,
                     sheet.Model.Name,
+                    sheet.Model.Template,
                     Definitions = JsonSerializer.Deserialize<object>(sheet.Model.Definitions, (JsonSerializerOptions?)null)
                 } : null
             })
@@ -58,6 +61,7 @@ public class CharacterSheetsController(AppDbContext context) : ControllerBase
     public async Task<ActionResult<CharacterSheet>> GetCharacterSheet(int id)
     {
         var characterSheet = await _context.CharacterSheets
+            .Include(c => c.Model)
             .Include(c => c.Race)
             .Include(c => c.KnownSkills)
             .Include(c => c.KnownSpells)
@@ -86,11 +90,14 @@ public class CharacterSheetsController(AppDbContext context) : ControllerBase
             sheet.Id,
             sheet.CharacterName,
             sheet.CampaignId,
+            sheet.PlayerId,
+            sheet.ModelId,
             sheet.Values,
             Model = sheet.Model != null ? new
             {
                 sheet.Model.Id,
                 sheet.Model.Name,
+                sheet.Model.Template,
                 Definitions = JsonSerializer.Deserialize<object>(sheet.Model.Definitions, (JsonSerializerOptions?)null)
             } : null
         });
@@ -136,9 +143,4 @@ public class CharacterSheetsController(AppDbContext context) : ControllerBase
         return Ok(sheet);
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

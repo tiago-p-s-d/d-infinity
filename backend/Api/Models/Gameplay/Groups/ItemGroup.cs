@@ -21,6 +21,9 @@ public class ItemGroup
     [Column("created_by")]
     public int? CreatedBy { get; set; }
 
+    [Column("is_global")]
+    public bool IsGlobal { get; set; } = false;
+
     [ForeignKey("CreatedBy")]
     [JsonIgnore] 
     public virtual Api.Models.User.User? Creator { get; set; }

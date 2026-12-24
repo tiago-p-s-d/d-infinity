@@ -1,17 +1,17 @@
-using Microsoft.AspNetCore.Mvc;
+using Api.Extensions;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 
-namespace Api.Controllers; 
+namespace Api.Controllers;
 
+/// <summary>
+/// Base comum dos controllers autenticados. Centraliza a leitura do usuário
+/// logado para evitar cada controller reimplementar o parsing das claims.
+/// </summary>
+[ApiController]
 [Authorize]
-public class BaseGameplayController : ControllerBase
+public abstract class BaseGameplayController : ControllerBase
 {
-    protected int GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value 
-                    ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-        return int.TryParse(claim, out int id) ? id : 0;
-    }
+    /// <summary>Id do usuário autenticado, ou null se o token não o contiver.</summary>
+    protected int? GetUserId() => User.GetUserId();
 }

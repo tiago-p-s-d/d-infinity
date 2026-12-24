@@ -11,19 +11,54 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class MapsController(AppDbContext context) : ControllerBase
+public class MapsController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<MapModel>>> GetMyMaps()
+    public async Task<ActionResult<IEnumerable<MapModel>>> GetMyMaps([FromQuery] int? campaignId = null, [FromQuery] int? systemId = null)
     {
         var userId = GetUserId();
         if (userId == null) return Unauthorized();
 
-        return await _context.Maps
+        var query = _context.Maps
             .Include(m => m.MapGroup)
-            .Where(m => m.CreatedBy == userId)
+            .Where(m => m.CreatedBy == userId);
+
+        if (campaignId.HasValue)
+        {
+            var campaign = await _context.Campaigns
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == campaignId.Value);
+
+            if (campaign != null)
+            {
+                var sysGroupIds = await _context.SystemMapGroups
+                    .AsNoTracking()
+                    .Where(sm => sm.SystemId == campaign.SystemId)
+                    .Select(sm => sm.MapGroupId)
+                    .ToListAsync();
+
+                query = query.Where(m =>
+                    m.CampaignId == campaignId.Value ||
+                    m.SystemId == campaign.SystemId ||
+                    (m.MapGroupId.HasValue && sysGroupIds.Contains(m.MapGroupId.Value)));
+            }
+        }
+        else if (systemId.HasValue)
+        {
+            var sysGroupIds = await _context.SystemMapGroups
+                .AsNoTracking()
+                .Where(sm => sm.SystemId == systemId.Value)
+                .Select(sm => sm.MapGroupId)
+                .ToListAsync();
+
+            query = query.Where(m =>
+                m.SystemId == systemId.Value ||
+                (m.MapGroupId.HasValue && sysGroupIds.Contains(m.MapGroupId.Value)));
+        }
+
+        return await query
             .OrderByDescending(m => m.Id)
             .ToListAsync();
     }
@@ -62,6 +97,8 @@ public class MapsController(AppDbContext context) : ControllerBase
         existingMap.Name = map.Name;
         existingMap.MapImage = map.MapImage;
         existingMap.MapGroupId = map.MapGroupId;
+        existingMap.CampaignId = map.CampaignId;
+        existingMap.SystemId = map.SystemId;
 
         await _context.SaveChangesAsync();
         return Ok(existingMap);
@@ -88,7 +125,12 @@ public class MapsController(AppDbContext context) : ControllerBase
     [HttpGet("groups")]
     public async Task<ActionResult<IEnumerable<MapGroup>>> GetGroups()
     {
-        return await _context.MapGroups.ToListAsync();
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        return await _context.MapGroups
+            .Where(g => g.CreatedBy == userId && !g.IsGlobal)
+            .ToListAsync();
     }
 
     [HttpPost("groups")]
@@ -108,9 +150,4 @@ public class MapsController(AppDbContext context) : ControllerBase
         return Ok(group);
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

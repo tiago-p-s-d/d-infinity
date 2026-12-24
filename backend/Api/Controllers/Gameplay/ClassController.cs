@@ -11,7 +11,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class ClassController(AppDbContext context) : ControllerBase
+public class ClassController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -21,8 +21,9 @@ public class ClassController(AppDbContext context) : ControllerBase
         var userId = GetUserId();
         return await _context.Classes
             .Include(c => c.Group)
-            .Where(c => c.CreatedBy == userId)
-            .OrderByDescending(c => c.Id)
+            .Where(c => c.CreatedBy == userId || c.IsGlobal)
+            .OrderByDescending(c => c.IsGlobal)
+            .ThenByDescending(c => c.Id)
             .ToListAsync();
     }
 
@@ -53,7 +54,7 @@ public class ClassController(AppDbContext context) : ControllerBase
         var existingClass = await _context.Classes.FindAsync(id);
 
         if (existingClass == null) return NotFound();
-        if (existingClass.CreatedBy != userId) return Forbid();
+        if (existingClass.IsGlobal || existingClass.CreatedBy != userId) return Forbid();
 
         // Atualize os campos necessários da sua ClassModel aqui
         existingClass.Name = classModel.Name;
@@ -80,7 +81,7 @@ public class ClassController(AppDbContext context) : ControllerBase
         var classEntry = await _context.Classes.FindAsync(id);
 
         if (classEntry == null) return NotFound();
-        if (classEntry.CreatedBy != userId) return Forbid();
+        if (classEntry.IsGlobal || classEntry.CreatedBy != userId) return Forbid();
 
         _context.Classes.Remove(classEntry);
         await _context.SaveChangesAsync();
@@ -93,7 +94,7 @@ public class ClassController(AppDbContext context) : ControllerBase
     {
         var userId = GetUserId();
         return await _context.ClassGroups
-            .Where(g => g.CreatedBy == userId)
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
             .ToListAsync();
     }
 
@@ -108,9 +109,4 @@ public class ClassController(AppDbContext context) : ControllerBase
         return Ok(group);
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

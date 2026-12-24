@@ -2,7 +2,7 @@ import { Component, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule, Location } from '@angular/common';
 import { Header } from '../../layout/header/header';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 
 
@@ -17,16 +17,21 @@ import { SheetService } from '../../../services/gameplay/character-sheet/sheet-s
 import { CurrencyService } from '../../../services/gameplay/currency/currency-service';
 
 import { SystemService } from '../../../services/gameplay/systems/system-service';
+import { CharacterSheetRenderer } from '../../global/character-sheet-renderer/character-sheet-renderer';
 
 @Component({
   selector: 'app-systems',
   standalone: true,
-  imports: [Header, CommonModule, ReactiveFormsModule],
+  imports: [Header, CommonModule, ReactiveFormsModule, CharacterSheetRenderer],
   templateUrl: './systems.html',
   styleUrl: './systems.scss',
 })
 export class Systems implements OnInit {
   systems = signal<any[]>([]);
+  cloningId = signal<number | null>(null);
+  inspectedSystem = signal<any | null>(null);
+  inspectTab = signal<'sheet' | 'classes' | 'races' | 'items' | 'spells' | 'skills' | 'currency'>('sheet');
+  loadingDetails = signal<boolean>(false);
   systemForm!: FormGroup;
   isAdding = false;
 
@@ -62,10 +67,6 @@ export class Systems implements OnInit {
     this.loadAllPacks();
   }
 
-  private getHeaders() {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({ 'Authorization': `Bearer ${token}` });
-  }
 
   initForm() {
     this.systemForm = this.fb.group({
@@ -148,5 +149,77 @@ export class Systems implements OnInit {
       mapsId: [],
       classesId: null
     });
+  }
+
+  onClone(system: any) {
+    const suggestedName = `${system.name} (Custom)`;
+    const customName = prompt('Enter a name for your cloned system:', suggestedName);
+    if (customName === null) return;
+
+    this.cloningId.set(system.id);
+    this.systemService.cloneSystem(system.id, customName.trim() || suggestedName).subscribe({
+      next: () => {
+        this.cloningId.set(null);
+        this.loadSystems();
+      },
+      error: (err) => {
+        this.cloningId.set(null);
+        console.error('Error cloning system:', err);
+        alert('Error cloning system. Please try again.');
+      }
+    });
+  }
+
+  onDelete(system: any) {
+    if (system.isGlobal) return;
+    if (!confirm(`Are you sure you want to delete "${system.name}"?`)) return;
+
+    this.systemService.deleteSystem(system.id).subscribe({
+      next: () => this.loadSystems(),
+      error: (err) => {
+        console.error('Error deleting system:', err);
+        alert('Could not delete system (it may be in use by a campaign).');
+      }
+    });
+  }
+
+  onInspect(system: any) {
+    this.loadingDetails.set(true);
+    this.inspectTab.set('sheet');
+    this.systemService.getSystemDetails(system.id).subscribe({
+      next: (details) => {
+        this.loadingDetails.set(false);
+        this.inspectedSystem.set(details);
+      },
+      error: (err) => {
+        this.loadingDetails.set(false);
+        console.error('Error loading system details:', err);
+        alert('Could not load system details.');
+      }
+    });
+  }
+
+  closeInspect() {
+    this.inspectedSystem.set(null);
+  }
+
+  parseSheetDefinitions(raw: any): any[] {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+
+  getDefaultSheetValues(rawDefs: any): Record<string, any> {
+    const defs = this.parseSheetDefinitions(rawDefs);
+    const vals: Record<string, any> = {};
+    for (const d of defs) {
+      const key = d.key || d.name;
+      if (key) vals[key] = d.value ?? '';
+    }
+    return vals;
   }
 }

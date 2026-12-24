@@ -4,6 +4,7 @@ $border-color: #333;
 $text-muted: #888;
 $primary-blue: #007bff;
 $primary-hover: #0056b3;
+$danger: #dc3545;
 
 .modal-backdrop {
   position: fixed;
@@ -52,7 +53,9 @@ $primary-hover: #0056b3;
     line-height: 1;
     transition: color 0.2s;
 
-    &:hover { color: #fff; }
+    &:hover { 
+      color: #fff; 
+    }
   }
 }
 
@@ -60,6 +63,26 @@ $primary-hover: #0056b3;
   padding: 2rem;
   overflow-y: auto;
   flex: 1;
+
+  .primary-field {
+    margin-bottom: 1.25rem;
+  }
+
+  .field-separator {
+    display: flex;
+    align-items: center;
+    margin: 1.5rem 0 1.25rem 0;
+    border-bottom: 1px solid $border-color;
+    padding-bottom: 0.5rem;
+
+    span {
+      color: $primary-blue;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+  }
 
   .sheet-grid {
     display: grid;
@@ -88,8 +111,11 @@ $primary-hover: #0056b3;
       outline: none;
       font-family: inherit;
       box-sizing: border-box;
+      transition: border-color 0.2s;
 
-      &:focus { border-color: $primary-blue; }
+      &:focus { 
+        border-color: $primary-blue; 
+      }
     }
 
     textarea {
@@ -97,11 +123,119 @@ $primary-hover: #0056b3;
       resize: vertical;
     }
 
-    select option { background: $card-bg; }
+    select option { 
+      background: $card-bg; 
+    }
   }
 
   .full-field {
     grid-column: 1 / -1;
+  }
+
+  // Estilização para seleção múltipla de magias/itens do compêndio
+  .entity-picker-field {
+    grid-column: 1 / -1;
+
+    .selected-items-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      min-height: 48px;
+      padding: 0.5rem 0.75rem;
+      background: $bg-dark;
+      border: 1px solid $border-color;
+      border-radius: 8px;
+      align-items: center;
+      margin-bottom: 0.6rem;
+      box-sizing: border-box;
+
+      .empty-chips-msg {
+        font-size: 0.8rem;
+        color: #555;
+        font-style: italic;
+      }
+
+      .chip-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: $card-bg;
+        border: 1px solid rgba($primary-blue, 0.6);
+        color: #fff;
+        padding: 0.35rem 0.65rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 500;
+
+        .btn-chip-remove {
+          background: transparent;
+          border: none;
+          color: $text-muted;
+          cursor: pointer;
+          font-size: 1.1rem;
+          line-height: 1;
+          padding: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: color 0.2s;
+
+          &:hover {
+            color: $danger;
+          }
+        }
+      }
+    }
+
+    .entity-add-row {
+      display: flex;
+      gap: 0.75rem;
+
+      select {
+        flex: 1;
+      }
+
+      .btn-add-item {
+        background: $primary-blue;
+        color: #fff;
+        border: none;
+        padding: 0 1.25rem;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.85rem;
+        transition: background 0.2s;
+        white-space: nowrap;
+
+        &:hover {
+          background: $primary-hover;
+        }
+      }
+    }
+  }
+
+  .checkbox-field {
+    display: flex;
+    align-items: center;
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #fff;
+      text-transform: none;
+      margin-bottom: 0;
+
+      input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: $primary-blue;
+        cursor: pointer;
+      }
+    }
   }
 }
 
@@ -122,8 +256,15 @@ $primary-hover: #0056b3;
   cursor: pointer;
   transition: background 0.2s;
 
-  &:hover { background: $primary-hover; }
-  &:disabled { background: #333; color: #666; cursor: not-allowed; }
+  &:hover { 
+    background: $primary-hover; 
+  }
+  
+  &:disabled { 
+    background: #333; 
+    color: #666; 
+    cursor: not-allowed; 
+  }
 }
 
 .btn-secondary {
@@ -133,6 +274,10 @@ $primary-hover: #0056b3;
   padding: 0.85rem 1.75rem;
   border-radius: 8px;
   cursor: pointer;
+  transition: all 0.2s;
 
-  &:hover { color: #fff; border-color: #777; }
+  &:hover { 
+    color: #fff; 
+    border-color: #777; 
+  }
 }

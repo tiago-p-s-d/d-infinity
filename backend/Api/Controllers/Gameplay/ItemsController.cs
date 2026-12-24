@@ -16,11 +16,13 @@ public class ItemController(AppDbContext context) : BaseGameplayController
     public async Task<ActionResult<IEnumerable<Item>>> GetMyItems()
     {
         var userId = GetUserId();
-        
+        if (userId == null) return Unauthorized();
+
         return await _context.Items
             .Include(i => i.Group) 
-            .Where(i => i.CreatedBy == userId) 
-            .OrderByDescending(i => i.Id) 
+            .Where(i => i.CreatedBy == userId || i.IsGlobal) 
+            .OrderByDescending(i => i.IsGlobal)
+            .ThenByDescending(i => i.Id) 
             .ToListAsync();
     }
 
@@ -28,8 +30,9 @@ public class ItemController(AppDbContext context) : BaseGameplayController
     public async Task<ActionResult<Item>> CreateItem(Item item)
     {
         var userId = GetUserId();
+        if (userId == null) return Unauthorized();
 
-        item.CreatedBy = userId;
+        item.CreatedBy = userId.Value;
         item.Creator = null; 
         item.Group = null; 
 
@@ -47,10 +50,12 @@ public class ItemController(AppDbContext context) : BaseGameplayController
     public async Task<IActionResult> UpdateItem(int id, Item item)
     {
         var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
         var existingItem = await _context.Items.FindAsync(id);
 
         if (existingItem == null) return NotFound();
-        if (existingItem.CreatedBy != userId) return Forbid();
+        if (existingItem.IsGlobal || existingItem.CreatedBy != userId) return Forbid();
 
         existingItem.Name = item.Name;
         existingItem.Description = item.Description;
@@ -65,10 +70,12 @@ public class ItemController(AppDbContext context) : BaseGameplayController
     public async Task<IActionResult> DeleteItem(int id)
     {
         var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
         var item = await _context.Items.FindAsync(id);
 
         if (item == null) return NotFound();
-        if (item.CreatedBy != userId) return Forbid();
+        if (item.IsGlobal || item.CreatedBy != userId) return Forbid();
 
         _context.Items.Remove(item);
         await _context.SaveChangesAsync();
@@ -79,8 +86,10 @@ public class ItemController(AppDbContext context) : BaseGameplayController
     public async Task<ActionResult<IEnumerable<ItemGroup>>> GetGroups()
     {
         var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
         return await _context.ItemGroups
-            .Where(g => g.CreatedBy == userId)
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
             .ToListAsync();
     }
 
@@ -90,7 +99,9 @@ public class ItemController(AppDbContext context) : BaseGameplayController
         if (string.IsNullOrEmpty(group.Name)) return BadRequest("Name is required");
 
         var userId = GetUserId();
-        group.CreatedBy = userId;
+        if (userId == null) return Unauthorized();
+
+        group.CreatedBy = userId.Value;
 
         _context.ItemGroups.Add(group);
         await _context.SaveChangesAsync();

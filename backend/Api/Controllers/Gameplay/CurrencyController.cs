@@ -10,7 +10,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class CurrencyController(AppDbContext context) : ControllerBase
+public class CurrencyController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -20,8 +20,9 @@ public class CurrencyController(AppDbContext context) : ControllerBase
         var userId = GetUserId();
         return await _context.Currencies
             .Include(c => c.Values)
-            .Where(c => c.CreatedBy == userId)
-            .OrderByDescending(c => c.Id)
+            .Where(c => c.CreatedBy == userId || c.IsGlobal)
+            .OrderByDescending(c => c.IsGlobal)
+            .ThenByDescending(c => c.Id)
             .ToListAsync();
     }
 
@@ -55,20 +56,16 @@ public class CurrencyController(AppDbContext context) : ControllerBase
         var userId = GetUserId();
         var currency = await _context.Currencies
             .Include(c => c.Values)
-            .FirstOrDefaultAsync(c => c.Id == id && c.CreatedBy == userId);
+            .FirstOrDefaultAsync(c => c.Id == id);
 
         if (currency == null) return NotFound();
+        if (currency.IsGlobal || currency.CreatedBy != userId) return Forbid();
 
         _context.Currencies.Remove(currency);
         await _context.SaveChangesAsync();
         return NoContent();
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 
     private Currency PrepareCurrencyPayload(Currency incoming)
     {

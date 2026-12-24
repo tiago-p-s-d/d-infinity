@@ -11,7 +11,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/character-sheet-model")]
 [Authorize]
-public class CharacterSheetModelController(AppDbContext context) : ControllerBase
+public class CharacterSheetModelController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -22,8 +22,9 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
         if (userId == null) return Unauthorized();
 
         return await _context.CharacterSheetModels
-            .Where(m => m.CreatedBy == userId)
-            .OrderByDescending(m => m.Id)
+            .Where(m => m.CreatedBy == userId || m.IsGlobal)
+            .OrderByDescending(m => m.IsGlobal)
+            .ThenByDescending(m => m.Id)
             .ToListAsync();
     }
 
@@ -31,14 +32,15 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
     public async Task<ActionResult<CharacterSheetModel>> GetById(int id)
     {
         var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
         var model = await _context.CharacterSheetModels
-            .FirstOrDefaultAsync(m => m.Id == id && m.CreatedBy == userId);
+            .FirstOrDefaultAsync(m => m.Id == id && (m.CreatedBy == userId || m.IsGlobal));
 
         if (model == null) return NotFound();
         return model;
     }
 
-    // Busca o modelo de ficha vinculado ao sistema — usado pelo join-campaign
     [HttpGet("by-system/{systemId}")]
     public async Task<IActionResult> GetBySystem(int systemId)
     {
@@ -56,6 +58,7 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
         {
             model.Id,
             model.Name,
+            model.Template,
             Definitions = JsonSerializer.Deserialize<object>(model.Definitions)
         });
     }
@@ -82,12 +85,12 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
 
         if (id != model.Id) return BadRequest();
 
-        var exists = await _context.CharacterSheetModels
-            .AnyAsync(m => m.Id == id && m.CreatedBy == userId);
-
-        if (!exists) return NotFound("Model not found or access denied.");
+        var existing = await _context.CharacterSheetModels.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id);
+        if (existing == null) return NotFound("Model not found.");
+        if (existing.IsGlobal || existing.CreatedBy != userId) return Forbid();
 
         model.CreatedBy = userId.Value;
+        model.IsGlobal = false;
         model.Creator = null;
         _context.Entry(model).State = EntityState.Modified;
         await _context.SaveChangesAsync();
@@ -101,18 +104,14 @@ public class CharacterSheetModelController(AppDbContext context) : ControllerBas
         if (userId == null) return Unauthorized();
 
         var model = await _context.CharacterSheetModels
-            .FirstOrDefaultAsync(m => m.Id == id && m.CreatedBy == userId);
+            .FirstOrDefaultAsync(m => m.Id == id);
 
         if (model == null) return NotFound();
+        if (model.IsGlobal || model.CreatedBy != userId) return Forbid();
 
         _context.CharacterSheetModels.Remove(model);
         await _context.SaveChangesAsync();
         return NoContent();
     }
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

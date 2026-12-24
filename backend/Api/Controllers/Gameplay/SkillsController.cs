@@ -11,7 +11,7 @@ namespace Api.Controllers.Gameplay;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize] 
-public class SkillController(AppDbContext context) : ControllerBase
+public class SkillController(AppDbContext context) : BaseGameplayController
 {
     private readonly AppDbContext _context = context;
 
@@ -23,8 +23,9 @@ public class SkillController(AppDbContext context) : ControllerBase
 
         return await _context.Skills
             .Include(s => s.Group) 
-            .Where(s => s.CreatedBy == userId)
-            .OrderByDescending(s => s.Id)
+            .Where(s => s.CreatedBy == userId || s.IsGlobal)
+            .OrderByDescending(s => s.IsGlobal)
+            .ThenByDescending(s => s.Id)
             .ToListAsync();
     }
 
@@ -57,7 +58,7 @@ public class SkillController(AppDbContext context) : ControllerBase
         var existingSkill = await _context.Skills.FindAsync(id);
 
         if (existingSkill == null) return NotFound();
-        if (existingSkill.CreatedBy != userId) return Forbid();
+        if (existingSkill.IsGlobal || existingSkill.CreatedBy != userId) return Forbid();
 
         existingSkill.Name = skill.Name;
         existingSkill.About = skill.About;
@@ -77,7 +78,7 @@ public class SkillController(AppDbContext context) : ControllerBase
         var skill = await _context.Skills.FindAsync(id);
 
         if (skill == null) return NotFound();
-        if (skill.CreatedBy != userId) return Forbid();
+        if (skill.IsGlobal || skill.CreatedBy != userId) return Forbid();
 
         _context.Skills.Remove(skill);
         await _context.SaveChangesAsync();
@@ -88,7 +89,12 @@ public class SkillController(AppDbContext context) : ControllerBase
     [HttpGet("groups")] 
     public async Task<ActionResult<IEnumerable<SkillGroup>>> GetGroups()
     {
-        return await _context.SkillGroups.ToListAsync();
+        var userId = GetUserId();
+        if (userId == null) return Unauthorized();
+
+        return await _context.SkillGroups
+            .Where(g => g.CreatedBy == userId || g.IsGlobal)
+            .ToListAsync();
     }
 
     [HttpPost("groups")] 
@@ -103,9 +109,4 @@ public class SkillController(AppDbContext context) : ControllerBase
     }
 
 
-    private int? GetUserId()
-    {
-        var claim = User.FindFirst("id")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return int.TryParse(claim, out int id) ? id : null;
-    }
 }

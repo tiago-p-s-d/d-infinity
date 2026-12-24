@@ -19,8 +19,14 @@ public class CharacterSheetModel
     [Column("definitions", TypeName = "json")]
     public string Definitions { get; set; } = "{}";
 
+    [Column("template", TypeName = "longtext")]
+    public string? Template { get; set; }
+
     [Column("created_by")]
-    public int CreatedBy { get; set; }
+    public int? CreatedBy { get; set; }
+
+    [Column("is_global")]
+    public bool IsGlobal { get; set; } = false;
 
     [ForeignKey("CreatedBy")]
     public User? Creator { get; set; }

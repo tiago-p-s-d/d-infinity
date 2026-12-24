@@ -6,14 +6,12 @@
       [currentMapId]="currentMapId()"
       [currentUserId]="currentUserId()"
       [currentCharacterSheetId]="currentCharacterSheetId()"
-      [zoom]="currentZoom()"
       [gridCellSize]="currentGridCellSize()"
       [isDm]="isDm()"
       (mapChanged)="onMapChanged($event)"
       (mapSelected)="onMapSelected($event)"
-      (zoomChanged)="onZoomChanged($event)"
-      (gridCellSizeChanged)="onGridCellSizeChanged($event)"
       (tokenMovedSignalR)="onTokenMoved($event)"
+      (openCharacterSheet)="openSheetByToken($event)"
     />
   </main>
 
@@ -21,3 +19,35 @@
     <app-chat [campaignId]="campaignId()"></app-chat>
   </aside>
 </div>
+
+<!-- Modal Dinâmico de Edição da Ficha de Personagem -->
+@if (showSheetModal() && activeSheet()) { 
+  <div class="modal-overlay" (click)="showSheetModal.set(false)"> 
+    <div class="sheet-modal-card" (click)="$event.stopPropagation()"> 
+      <header class="sheet-modal-header"> 
+        <h3>{{ activeSheet().characterName }} ({{ activeSheet().model?.name || 'Ficha' }})</h3> 
+        <button class="btn-close" (click)="showSheetModal.set(false)">&#10005;</button> 
+      </header> 
+
+      <div class="sheet-modal-body"> 
+        <app-character-sheet-renderer
+          [modelName]="activeSheet().model?.name || ''"
+          [isGlobal]="!!activeSheet().model?.isGlobal"
+          [characterName]="activeSheet().characterName || ''"
+          [template]="activeSheet().model?.template || null"
+          [definitions]="parsedDefinitions()"
+          [values]="parsedValues()"
+          [compendium]="sheetCompendium()"
+          (valuesChange)="parsedValues.set($event)"
+        />
+      </div> 
+
+      <footer class="sheet-modal-footer"> 
+        <button class="btn-cancel" (click)="showSheetModal.set(false)">Cancelar</button> 
+        <button class="btn-save" (click)="saveSheetChanges()" [disabled]="savingSheet()"> 
+          {{ savingSheet() ? 'Salvando...' : 'Salvar Alterações' }} 
+        </button> 
+      </footer> 
+    </div> 
+  </div> 
+} 

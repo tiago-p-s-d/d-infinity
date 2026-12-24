@@ -44,6 +44,14 @@ namespace Api.Migrations
                         .HasColumnType("int")
                         .HasColumnName("current_map_id");
 
+                    b.Property<bool>("FogEnabled")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("fog_enabled");
+
+                    b.Property<double>("FogVisionRadius")
+                        .HasColumnType("double")
+                        .HasColumnName("fog_vision_radius");
+
                     b.Property<string>("InviteCode")
                         .IsRequired()
                         .HasColumnType("longtext")
@@ -149,7 +157,7 @@ namespace Api.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
 
@@ -158,10 +166,18 @@ namespace Api.Migrations
                         .HasColumnType("json")
                         .HasColumnName("definitions");
 
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("longtext")
                         .HasColumnName("name");
+
+                    b.Property<string>("Template")
+                        .HasColumnType("longtext")
+                        .HasColumnName("template");
 
                     b.HasKey("Id");
 
@@ -228,7 +244,7 @@ namespace Api.Migrations
                         .HasColumnType("int")
                         .HasColumnName("class_group_id");
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
 
@@ -236,6 +252,10 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("json")
                         .HasColumnName("definitions");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -260,9 +280,13 @@ namespace Api.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -322,6 +346,10 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("description");
 
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("longtext")
@@ -350,6 +378,10 @@ namespace Api.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("longtext")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -380,6 +412,10 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("description");
 
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("longtext")
@@ -408,6 +444,10 @@ namespace Api.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("longtext")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -438,6 +478,10 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("description");
 
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("longtext")
@@ -466,6 +510,10 @@ namespace Api.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("longtext")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -530,7 +578,7 @@ namespace Api.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
 
@@ -541,6 +589,10 @@ namespace Api.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("longtext")
                         .HasColumnName("description");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<int>("ItemGroupId")
                         .HasColumnType("int")
@@ -621,6 +673,10 @@ namespace Api.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CampaignId")
+                        .HasColumnType("int")
+                        .HasColumnName("campaign_id");
+
                     b.Property<int>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
@@ -651,6 +707,20 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("name");
 
+                    b.Property<double>("ScalePerCell")
+                        .HasColumnType("double")
+                        .HasColumnName("scale_per_cell");
+
+                    b.Property<string>("ScaleUnit")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("varchar(8)")
+                        .HasColumnName("scale_unit");
+
+                    b.Property<int?>("SystemId")
+                        .HasColumnType("int")
+                        .HasColumnName("system_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedBy");
@@ -658,6 +728,56 @@ namespace Api.Migrations
                     b.HasIndex("MapGroupId");
 
                     b.ToTable("maps");
+                });
+
+            modelBuilder.Entity("Api.Models.Gameplay.MapObstacle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("BlocksVision")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("blocks_vision");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("int")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("MapId")
+                        .HasColumnType("int")
+                        .HasColumnName("map_id");
+
+                    b.Property<double>("X1")
+                        .HasColumnType("double")
+                        .HasColumnName("x1");
+
+                    b.Property<double>("X2")
+                        .HasColumnType("double")
+                        .HasColumnName("x2");
+
+                    b.Property<double>("Y1")
+                        .HasColumnType("double")
+                        .HasColumnName("y1");
+
+                    b.Property<double>("Y2")
+                        .HasColumnType("double")
+                        .HasColumnName("y2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MapId");
+
+                    b.ToTable("map_obstacles");
                 });
 
             modelBuilder.Entity("Api.Models.Gameplay.MapTokenModel", b =>
@@ -727,9 +847,13 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("about");
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Modifiers")
                         .IsRequired()
@@ -767,7 +891,7 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("about");
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
 
@@ -775,6 +899,10 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("json")
                         .HasColumnName("effect");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -807,7 +935,7 @@ namespace Api.Migrations
                         .HasColumnType("longtext")
                         .HasColumnName("about");
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
 
@@ -815,6 +943,10 @@ namespace Api.Migrations
                         .IsRequired()
                         .HasColumnType("json")
                         .HasColumnName("effect");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -851,13 +983,17 @@ namespace Api.Migrations
                         .HasColumnType("int")
                         .HasColumnName("classes_id");
 
-                    b.Property<int>("CreatedBy")
+                    b.Property<int?>("CreatedBy")
                         .HasColumnType("int")
                         .HasColumnName("created_by");
 
                     b.Property<int>("CurrencyId")
                         .HasColumnType("int")
                         .HasColumnName("currency_id");
+
+                    b.Property<bool>("IsGlobal")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_global");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1124,9 +1260,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.Navigation("Creator");
                 });
@@ -1152,9 +1286,7 @@ namespace Api.Migrations
 
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.Navigation("Creator");
 
@@ -1165,9 +1297,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.Navigation("Creator");
                 });
@@ -1252,9 +1382,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.HasOne("Api.Models.Gameplay.Groups.ItemGroup", "Group")
                         .WithMany("Items")
@@ -1322,6 +1450,17 @@ namespace Api.Migrations
                     b.Navigation("MapGroup");
                 });
 
+            modelBuilder.Entity("Api.Models.Gameplay.MapObstacle", b =>
+                {
+                    b.HasOne("Api.Models.Gameplay.MapModel", "Map")
+                        .WithMany()
+                        .HasForeignKey("MapId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Map");
+                });
+
             modelBuilder.Entity("Api.Models.Gameplay.MapTokenModel", b =>
                 {
                     b.HasOne("Api.Models.Gameplay.CharacterSheet", "CharacterSheet")
@@ -1351,9 +1490,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.HasOne("Api.Models.Gameplay.Groups.RaceGroup", "Group")
                         .WithMany("Races")
@@ -1370,9 +1507,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.HasOne("Api.Models.Gameplay.Groups.SkillGroup", "Group")
                         .WithMany("Skills")
@@ -1389,9 +1524,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.HasOne("Api.Models.Gameplay.Groups.SpellGroup", "Group")
                         .WithMany("Spells")
@@ -1408,9 +1541,7 @@ namespace Api.Migrations
                 {
                     b.HasOne("Api.Models.User.User", "Creator")
                         .WithMany()
-                        .HasForeignKey("CreatedBy")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CreatedBy");
 
                     b.Navigation("Creator");
                 });
