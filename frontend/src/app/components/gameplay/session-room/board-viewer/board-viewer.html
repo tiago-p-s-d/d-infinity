@@ -148,7 +148,7 @@
         @if (isDm()) {
           <svg
             class="layer obstacle-layer"
-            [class.tool-active]="board.activeTool() !== 'none'"
+            [class.tool-active]="board.activeTool() !== 'none' && board.activeTool() !== 'delete-token'"
             [attr.width]="mapWidth()"
             [attr.height]="mapHeight()"
           >
@@ -195,7 +195,7 @@
               }
             }
 
-            @if (board.activeTool() !== 'none') {
+            @if (board.activeTool() !== 'none' && board.activeTool() !== 'delete-token') {
               <rect
                 class="tool-capture"
                 [attr.width]="mapWidth()"
